@@ -159,3 +159,13 @@
 - Pattern: check if layerFilterNode exists, get base Q value from layerFilterNode.Q.value, create gain node with depth * baseQ scaling, connect to Q parameter
 - Returns null outputNode (doesn't change signal routing) - same pattern as filter, gain, pitch, and fmIndex targets
 - Creates dynamic resonance modulation (wah-like effect) by modulating filter Q parameter
+
+## Story: create-layer-lfo-editor-component
+
+- LayerLFOEditor component follows TE design patterns from SynthesizerUI (MiniKnob, Btn, select dropdowns)
+- Component needs React import explicitly (not auto-imported in this codebase)
+- Target filtering logic: gain/pitch/pan always available, filter/filterQ only when layer.filter exists, fmIndex only for FM layers
+- Tempo multiplier dropdown shows musical note values (1/16, 1/8, 1/4, 1/2, 1, 2, 4, 8, 16 bars)
+- Frequency slider shown when sync != 'tempo', tempo multiplier dropdown shown when sync == 'tempo'
+- Component clears tempoMultiplier when sync changes away from 'tempo' (prevents invalid state)
+- Tests verify component structure and type compatibility (no DOM rendering needed for basic validation)

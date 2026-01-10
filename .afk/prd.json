@@ -123,7 +123,7 @@
         "Run bun test to verify component renders"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },
