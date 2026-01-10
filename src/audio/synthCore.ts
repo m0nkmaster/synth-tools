@@ -424,6 +424,22 @@ export function createSaturation(
 }
 
 /**
+ * Create layer panner when pan is defined
+ * Returns null if pan is not defined
+ */
+export function createLayerPanner(
+  ctx: AnyAudioContext,
+  pan: number | undefined
+): StereoPannerNode | null {
+  if (pan === undefined) {
+    return null;
+  }
+  const panner = ctx.createStereoPanner();
+  panner.pan.value = Math.max(BOUNDS.layer.pan.min, Math.min(BOUNDS.layer.pan.max, pan));
+  return panner;
+}
+
+/**
  * Create distortion effect
  */
 export function createDistortion(

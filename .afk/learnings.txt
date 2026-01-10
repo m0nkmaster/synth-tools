@@ -102,3 +102,16 @@
 - Most LFO targets return `outputNode: null` (gain, filter, pitch) - only pan target (not yet implemented) returns a new output node
 - LFO processing order: after filter and saturation are connected, but before layerGain is connected to mixer (in Pass 2)
 - Layer LFOs modulate layer-specific nodes (layerGain, layerFilter, oscillatorSources) rather than global nodes
+
+## Story: integrate-layer-lfos-realtime-synth
+
+- Realtime synth uses two-pass processing: Pass 1 creates layers and stores in layerInfos, Pass 2 wires FM routing
+- Layer LFO integration happens in Pass 1, after layerOutput.connect(layerGain) but before pushing to layerInfos array
+- Must store layerFilter in a variable (`let layerFilter: BiquadFilterNode | null = null`) before conditional creation to reuse for LFO processing
+- Import createLayerLFO from synthCore: `import { ..., createLayerLFO, ... } from './synthCore'`
+- Pass this.config.timing.bpm (which may be undefined) to createLayerLFO - function handles undefined with fallback to 120 BPM
+- Track LFO sources in lfoSources array (separate from allSources) for per-voice cleanup: `lfoSources.push(...lfoResult.sources)`
+- lfoSources array is already tracked in ActiveVoice interface and returned from createVoice
+- releaseVoice function already stops LFO sources - no additional cleanup needed
+- Layer LFOs are per-voice (each MIDI note gets its own LFO instances), unlike static synth where LFOs are global to the entire synthesis
+- outputNode handling is tracked but rarely used (only pan target returns a new output node) - in realtime synth, layerOutput is already connected to layerGain before LFO processing

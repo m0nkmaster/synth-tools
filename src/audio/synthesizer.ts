@@ -4,6 +4,7 @@ import {
   createLayerSources,
   createFilter,
   createSaturation,
+  createLayerPanner,
   createEffectsChain,
   createLFO,
   createLayerLFO,
@@ -78,6 +79,15 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
       const saturation = createSaturation(ctx, layer.saturation);
       chain.connect(saturation);
       chain = saturation;
+    }
+
+    // Create panner if layer.pan is defined (after saturation, before layer gain)
+    if (layer.pan !== undefined) {
+      const panner = createLayerPanner(ctx, layer.pan);
+      if (panner) {
+        chain.connect(panner);
+        chain = panner;
+      }
     }
 
     const layerGain = ctx.createGain();

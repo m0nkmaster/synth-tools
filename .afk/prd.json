@@ -34,7 +34,7 @@
         "Run bun test to verify layer LFOs work in MIDI playback"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },

@@ -9,6 +9,7 @@ import {
   createLayerSources,
   createFilter,
   createSaturation,
+  createLayerPanner,
   createEffectsChain,
   createLFO,
   createLayerLFO,
@@ -226,6 +227,15 @@ export class RealtimeSynth {
         const sat = createSaturation(ctx, layer.saturation);
         layerOutput.connect(sat);
         layerOutput = sat;
+      }
+
+      // Create panner if layer.pan is defined (after saturation, before layer gain)
+      if (layer.pan !== undefined) {
+        const panner = createLayerPanner(ctx, layer.pan);
+        if (panner) {
+          layerOutput.connect(panner);
+          layerOutput = panner;
+        }
       }
 
       // Apply per-layer envelope if defined, otherwise use layer gain
