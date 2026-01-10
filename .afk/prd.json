@@ -78,7 +78,7 @@
         "Run bun test to verify backwards compatibility"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },

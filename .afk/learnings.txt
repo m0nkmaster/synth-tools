@@ -36,3 +36,11 @@
 - The `path` in refine error messages should point to the field being validated (e.g., `path: ['lfos']` for LFO array validation)
 - Optional array fields use `.optional()`: `lfos: z.array(layerLfoSchema).max(2).optional()`
 - Array max length validation uses `.max()`: `z.array(schema).max(2)`
+
+## Story: update-timing-schema-with-bpm
+
+- Adding optional fields to existing schemas is straightforward: use `.optional()` on the field definition
+- Optional fields maintain backwards compatibility - existing configs without the field will still validate
+- Bounds for optional fields should already exist in BOUNDS object (timing.bpm was added in a previous story)
+- The pattern for optional numeric fields: `fieldName: z.number().min(BOUNDS.section.field.min).max(BOUNDS.section.field.max).optional()`
+- No additional validation tests needed if the field is truly optional and bounds are already tested

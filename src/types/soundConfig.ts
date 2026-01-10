@@ -447,6 +447,7 @@ export type Layer = z.infer<typeof layerSchema>;
 export type Envelope = z.infer<typeof envelopeSchema>;
 export type FilterConfig = z.infer<typeof globalFilterSchema>;
 export type LFOConfig = z.infer<typeof lfoSchema>;
+export type LayerLFOConfig = z.infer<typeof layerLfoSchema>;
 export type EffectsConfig = z.infer<typeof effectsSchema>;
 export type FMConfig = z.infer<typeof fmConfigSchema>;
 
