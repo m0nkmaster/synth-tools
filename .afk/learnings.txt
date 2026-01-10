@@ -71,3 +71,12 @@
 - Filter target only works when layerFilterNode is provided (null check required)
 - Modulation scales by base frequency and depth to ensure proportional effect (wah/auto-wah)
 - Returns `{ sources, outputNode: null }` - filter modulation doesn't change signal routing
+
+## Story: implement-layer-lfo-pitch-target
+
+- Pitch target modulation follows the same pattern as global LFO pitch modulation (lines 1040-1054)
+- Pattern: create detuneGain node, set gain.value to `safeDepth * 100` (depth 1 = 100 cents = 1 semitone), connect lfoGain -> detuneGain -> oscillatorSource.detune
+- Must iterate through oscillatorSources array and connect to each OscillatorNode's detune AudioParam
+- Only connect to OscillatorNode instances (check with `instanceof OscillatorNode`) - other AudioScheduledSourceNode types (like BufferSource for random LFO) don't have detune
+- Creates vibrato effect by modulating oscillator pitch
+- Returns `{ sources, outputNode: null }` - pitch modulation doesn't change signal routing
