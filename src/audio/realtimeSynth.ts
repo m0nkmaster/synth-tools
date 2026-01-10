@@ -265,7 +265,8 @@ export class RealtimeSynth {
             result.sources,
             startTime,
             this.config.timing.bpm,
-            layerPanner
+            layerPanner,
+            isFMLayerResult(result) ? result.modulationOutput : null
           );
           // Track LFO sources for cleanup
           lfoSources.push(...lfoResult.sources);

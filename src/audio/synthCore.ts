@@ -1119,7 +1119,8 @@ export function createLayerLFO(
   oscillatorSources: AudioScheduledSourceNode[],
   startTime: number,
   bpm?: number,
-  layerPanner: StereoPannerNode | null = null
+  layerPanner: StereoPannerNode | null = null,
+  fmModulationOutput: GainNode | null = null
 ): { sources: AudioScheduledSourceNode[]; outputNode: AudioNode | null } {
   const sources: AudioScheduledSourceNode[] = [];
   const delay = Math.max(BOUNDS.layerLfo.delay.min, Math.min(BOUNDS.layerLfo.delay.max, safe(lfo.delay, 0)));
@@ -1261,6 +1262,23 @@ export function createLayerLFO(
       // Return panner as outputNode (replaces layer output)
       // If panner already exists, synthesizer will handle routing appropriately
       return { sources, outputNode: panner };
+    }
+
+    case 'fmIndex': {
+      // Modulate FM modulation index (modulationOutput.gain) with depth scaling
+      // Creates dynamic FM timbre changes
+      if (fmModulationOutput) {
+        // Get the base modulation index value (may be set by envelope or static value)
+        // The LFO will modulate around whatever value is currently set
+        // Scale the LFO by depth to control modulation amount
+        const modulationGain = ctx.createGain();
+        modulationGain.gain.value = safeDepth;
+        lfoGain.connect(modulationGain);
+        // Connect to fmModulationOutput.gain parameter
+        // This adds the LFO signal to the existing gain value
+        modulationGain.connect(fmModulationOutput.gain);
+      }
+      return { sources, outputNode: null };
     }
 
     default:

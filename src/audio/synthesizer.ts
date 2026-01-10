@@ -112,7 +112,8 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
           result.sources,
           0,
           config.timing.bpm,
-          layerPanner
+          layerPanner,
+          isFMLayerResult(result) ? result.modulationOutput : null
         );
         // Track LFO sources for cleanup
         allSources.push(...lfoResult.sources);
