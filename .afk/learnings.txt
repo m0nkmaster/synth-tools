@@ -202,3 +202,14 @@
 - Timing schema bpm field added as optional with range bounds and descriptive comment
 - Schema prompt uses descriptive comments in parentheses to guide AI (e.g., "optional: for tempo-synced LFOs", "max 2 LFOs per layer")
 - All enum values and bounds are auto-generated from Zod schemas and BOUNDS object - no manual duplication needed
+
+## Story: update-ai-parameter-guide-layer-lfos
+
+- generateParameterGuide function is in soundConfig.ts (around line 756) and generates human-readable parameter descriptions for AI prompts
+- PER-LAYER LFOs section added after PER-LAYER PROCESSING section and before GLOBAL PROCESSING (logical grouping)
+- Section documents all targets with descriptive names: gain=tremolo, filter=wah, pitch=vibrato, pan=stereo movement, fmIndex=FM depth modulation, filterQ=resonance modulation
+- Target descriptions include typical depth ranges (e.g., gain=0.3-0.6, pitch=0.02-0.05 for subtle vibrato)
+- Sync modes documented: free=continuous (default), retrigger=restarts on note, tempo=tempo-synced (requires timing.bpm)
+- Tempo sync formula documented: frequency = (bpm/60) / (4 × tempoMultiplier) with typical multiplier values (1=1 bar, 0.25=quarter note, 0.0625=1/16th note)
+- All parameter ranges use range() helper with BOUNDS object - no manual duplication needed
+- Guide uses descriptive comments explaining musical effects (e.g., "tremolo", "wah", "vibrato") to help AI understand use cases

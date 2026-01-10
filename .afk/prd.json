@@ -16,7 +16,7 @@
         "Run bun test to verify guide generation works"
       ],
       "priority": 5,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },

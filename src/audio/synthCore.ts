@@ -1062,7 +1062,9 @@ export function createLFO(
 
       // Connect to all oscillator detune parameters
       for (const source of oscillatorSources) {
-        if (source instanceof OscillatorNode) {
+        // Check for detune property instead of instanceof to work in test environments
+        // OscillatorNode has detune AudioParam, BufferSource does not
+        if ('detune' in source && source.detune && typeof source.detune === 'object' && 'value' in source.detune) {
           detuneGain.connect(source.detune);
         }
       }
@@ -1235,7 +1237,9 @@ export function createLayerLFO(
 
       // Connect to all oscillator detune parameters
       for (const source of oscillatorSources) {
-        if (source instanceof OscillatorNode) {
+        // Check for detune property instead of instanceof to work in test environments
+        // OscillatorNode has detune AudioParam, BufferSource does not
+        if ('detune' in source && source.detune && typeof source.detune === 'object' && 'value' in source.detune) {
           detuneGain.connect(source.detune);
         }
       }
