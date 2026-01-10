@@ -1404,6 +1404,7 @@ export function SynthesizerUI() {
   const updateLFO = (lfo: SoundConfig['lfo']) => setConfig({ ...config, lfo });
   const updateEffects = (effects: SoundConfig['effects']) => setConfig({ ...config, effects });
   const updateDuration = (duration: number) => setConfig({ ...config, timing: { ...config.timing, duration } });
+  const updateBPM = (bpm: number | undefined) => setConfig({ ...config, timing: { ...config.timing, bpm } });
   const updateDynamics = (dynamics: Partial<SoundConfig['dynamics']>) => setConfig({ ...config, dynamics: { ...config.dynamics, ...dynamics } });
   const updateMetadata = (metadata: Partial<SoundConfig['metadata']>) => setConfig({ ...config, metadata: { ...config.metadata, ...metadata } });
 
@@ -2123,6 +2124,35 @@ export function SynthesizerUI() {
             </div>
             <ScopeDisplay audioBuffer={audioBuffer} TE={TE} />
             <input type="range" min={0.1} max={10} step={0.1} value={config.timing.duration} onChange={e => updateDuration(parseFloat(e.target.value))} style={{ width: '100%', height: isMobile ? 6 : 3, marginTop: isMobile ? 10 : 6, accentColor: TE.orange }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: isMobile ? 8 : 6 }}>
+              <span style={{ fontSize: isMobile ? 10 : 8, color: TE.grey }}>BPM</span>
+              <input
+                type="number"
+                min={20}
+                max={300}
+                step={1}
+                value={config.timing.bpm ?? ''}
+                onChange={e => {
+                  const value = e.target.value === '' ? undefined : parseFloat(e.target.value);
+                  if (value === undefined || (!isNaN(value) && value >= 20 && value <= 300)) {
+                    updateBPM(value);
+                  }
+                }}
+                placeholder="120"
+                style={{
+                  width: isMobile ? 60 : 50,
+                  fontSize: isMobile ? 11 : 9,
+                  fontWeight: 700,
+                  textAlign: 'center',
+                  border: `1px solid ${TE.border}`,
+                  borderRadius: 3,
+                  padding: isMobile ? '4px 6px' : '2px 4px',
+                  outline: 'none',
+                  background: TE.surface,
+                  color: TE.black,
+                }}
+              />
+            </div>
           </div>
 
           {/* LAYERS */}
