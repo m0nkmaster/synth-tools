@@ -58,7 +58,7 @@
         "Run bun test to verify validation works"
       ],
       "priority": 5,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },

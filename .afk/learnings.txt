@@ -225,3 +225,15 @@
 - Waveform types tested: sine, square, random (BufferSource vs OscillatorNode)
 - Fixed synthCore.ts to use property checks instead of instanceof OscillatorNode/AudioParam for test compatibility: check for 'detune' property and 'value' in detune object
 - Pattern: use `'detune' in source && source.detune && typeof source.detune === 'object' && 'value' in source.detune` instead of `instanceof OscillatorNode` for runtime compatibility
+
+## Story: add-layer-lfo-schema-validation-tests
+
+- Schema validation tests added to existing validation.test.ts file (no need for separate file)
+- Max 2 LFOs per layer enforced by Zod `.max(2)` on array schema - error path includes 'lfos' field
+- fmIndex target validation uses `.refine()` on layerSchema to check if any LFO has fmIndex target and layer type is not 'fm'
+- filter/filterQ target validation uses `.refine()` to check if any LFO has filter/filterQ target and layer.filter is missing
+- tempoMultiplier validation uses `.refine()` on layerLfoSchema to ensure it's only set when sync='tempo'
+- Backwards compatibility tests verify configs without lfos, layer.pan, or timing.bpm still validate correctly (optional fields)
+- Test pattern: create baseConfig with minimal required fields, add layer LFO configs, call validateSoundConfig, check result.valid and error messages
+- Error message checks use `.some()` with path and message matching (e.g., `e.path.includes('lfos') && e.message.toLowerCase().includes('filter')`)
+- Existing example configs (like 808-kick.json) can be used as test fixtures to verify backwards compatibility
