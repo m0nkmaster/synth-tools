@@ -169,3 +169,15 @@
 - Frequency slider shown when sync != 'tempo', tempo multiplier dropdown shown when sync == 'tempo'
 - Component clears tempoMultiplier when sync changes away from 'tempo' (prevents invalid state)
 - Tests verify component structure and type compatibility (no DOM rendering needed for basic validation)
+
+## Story: add-lfo-section-to-layer-panel
+
+- Collapsible sections in LayerPanel use local useState for show/hide state (similar to showMetadata in main component)
+- Collapse component from @mui/material is already imported and used for metadata section
+- LFO section placed after layer type-specific modules but before closing of selected layer content
+- Default LFO created with: waveform: 'sine', frequency: 1, depth: 0.5, target: 'gain', sync: 'free'
+- Badge showing LFO count displayed next to section title when collapsed (only shown when lfos.length > 0)
+- '+ Add LFO' button disabled when lfos.length >= 2 (max 2 LFOs per layer enforced by schema)
+- Remove button handled by LayerLFOEditor component (onRemove callback)
+- When removing last LFO, set lfos to undefined (not empty array) to match schema optionality
+- LayerLFOEditor imported from '../components/LayerLFOEditor' and passed layer, lfo, onUpdate, onRemove props
