@@ -47,7 +47,7 @@
         "Run bun test to verify schema validates correctly"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },

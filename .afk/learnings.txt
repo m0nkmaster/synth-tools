@@ -14,3 +14,14 @@
 - BOUNDS is re-exported from src/utils/validation.ts, making it accessible throughout the codebase
 - All bounds follow the pattern: `{ min: number, max: number }` with descriptive comments
 - Tests verify bounds are accessible via BOUNDS exports (validation.test.ts)
+
+## Story: create-layer-lfo-schema
+
+- Zod schemas are created using `z.object()` and placed in the "Sub-schemas" section (around line 144-360)
+- Schemas use BOUNDS for min/max validation: `z.number().min(BOUNDS.layerLfo.frequency.min).max(BOUNDS.layerLfo.frequency.max)`
+- Optional fields use `.optional()`: `delay: z.number().min(...).max(...).optional()`
+- Default values use `.default()`: `sync: lfoSyncModeEnum.default('free')`
+- Complex validation (like conditional requirements) uses `.refine()` with a predicate function and error message
+- Schemas should be exported with `export const` if they'll be used elsewhere (prevents lint errors)
+- Validation tests go in `src/utils/validation.test.ts` and import schemas directly from `soundConfig.ts`
+- The pattern for conditional validation: `.refine((data) => condition, { message: '...', path: ['field'] })`
