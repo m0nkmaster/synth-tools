@@ -237,3 +237,355 @@ describe('layerLfoSchema', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('layer LFO validation in full config', () => {
+  const baseConfig = {
+    synthesis: { 
+      layers: [{ 
+        type: 'oscillator', 
+        gain: 1, 
+        oscillator: { waveform: 'sine', frequency: 440, detune: 0 } 
+      }] 
+    },
+    envelope: { attack: 0.01, decay: 0.1, sustain: 0.5, release: 0.3 },
+    effects: {},
+    timing: { duration: 1 },
+    dynamics: { velocity: 0.8, normalize: true },
+    metadata: { name: 'Test', category: 'other', description: '', tags: [] },
+  };
+
+  test('rejects more than 2 LFOs per layer', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator',
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          lfos: [
+            { waveform: 'sine', frequency: 1, depth: 0.5, target: 'gain' },
+            { waveform: 'square', frequency: 2, depth: 0.5, target: 'pan' },
+            { waveform: 'triangle', frequency: 3, depth: 0.5, target: 'pitch' }, // 3rd LFO - should fail
+          ],
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(false);
+    // Zod array max validation error path includes 'lfos' and message mentions array length
+    expect(result.errors.some(e => 
+      e.path.includes('lfos')
+    )).toBe(true);
+  });
+
+  test('accepts exactly 2 LFOs per layer', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator',
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          lfos: [
+            { waveform: 'sine', frequency: 1, depth: 0.5, target: 'gain' },
+            { waveform: 'square', frequency: 2, depth: 0.5, target: 'pan' },
+          ],
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(true);
+  });
+
+  test('rejects fmIndex target on non-FM layer', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator', // Not FM
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          lfos: [
+            { waveform: 'sine', frequency: 1, depth: 0.5, target: 'fmIndex' }, // Invalid for oscillator
+          ],
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some(e => 
+      e.path.includes('lfos') && 
+      e.message.toLowerCase().includes('fmindex')
+    )).toBe(true);
+  });
+
+  test('accepts fmIndex target on FM layer', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'fm',
+          gain: 1,
+          fm: { ratio: 2, modulationIndex: 0.5 },
+          lfos: [
+            { waveform: 'sine', frequency: 1, depth: 0.5, target: 'fmIndex' },
+          ],
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(true);
+  });
+
+  test('rejects filter target when layer has no filter', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator',
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          // No filter defined
+          lfos: [
+            { waveform: 'sine', frequency: 1, depth: 0.5, target: 'filter' },
+          ],
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some(e => 
+      e.path.includes('lfos') && 
+      e.message.toLowerCase().includes('filter')
+    )).toBe(true);
+  });
+
+  test('rejects filterQ target when layer has no filter', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator',
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          // No filter defined
+          lfos: [
+            { waveform: 'sine', frequency: 1, depth: 0.5, target: 'filterQ' },
+          ],
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some(e => 
+      e.path.includes('lfos') && 
+      e.message.toLowerCase().includes('filter')
+    )).toBe(true);
+  });
+
+  test('accepts filter target when layer has filter', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator',
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          filter: { type: 'lowpass', frequency: 1000, q: 1 },
+          lfos: [
+            { waveform: 'sine', frequency: 1, depth: 0.5, target: 'filter' },
+          ],
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(true);
+  });
+
+  test('accepts filterQ target when layer has filter', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator',
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          filter: { type: 'lowpass', frequency: 1000, q: 1 },
+          lfos: [
+            { waveform: 'sine', frequency: 1, depth: 0.5, target: 'filterQ' },
+          ],
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(true);
+  });
+
+  test('rejects tempoMultiplier when sync is not tempo in full config', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator',
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          lfos: [
+            { 
+              waveform: 'sine', 
+              frequency: 1, 
+              depth: 0.5, 
+              target: 'gain',
+              sync: 'free',
+              tempoMultiplier: 1.0, // Invalid - sync is not 'tempo'
+            },
+          ],
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some(e => 
+      e.path.includes('tempoMultiplier') && 
+      e.message.toLowerCase().includes('tempo')
+    )).toBe(true);
+  });
+
+  test('accepts tempoMultiplier when sync is tempo in full config', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator',
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          lfos: [
+            { 
+              waveform: 'sine', 
+              frequency: 1, 
+              depth: 0.5, 
+              target: 'gain',
+              sync: 'tempo',
+              tempoMultiplier: 1.0,
+            },
+          ],
+        }],
+      },
+      timing: { duration: 1, bpm: 120 },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(true);
+  });
+
+  test('accepts config without lfos array (backwards compatibility)', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator',
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          // No lfos property
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(true);
+  });
+
+  test('accepts config without layer.pan (backwards compatibility)', () => {
+    const config = {
+      ...baseConfig,
+      synthesis: {
+        layers: [{
+          type: 'oscillator',
+          gain: 1,
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          // No pan property
+        }],
+      },
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(true);
+  });
+
+  test('accepts config without timing.bpm (backwards compatibility)', () => {
+    const config = {
+      ...baseConfig,
+      timing: { duration: 1 }, // No bpm property
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(true);
+  });
+
+  test('validates existing example config without layer LFOs', () => {
+    // This mimics the structure of examples/808-kick.json
+    const config = {
+      synthesis: {
+        layers: [
+          {
+            type: 'oscillator',
+            gain: 0.95,
+            oscillator: {
+              waveform: 'sine',
+              frequency: 55,
+              detune: 0
+            },
+            envelope: {
+              attack: 0.001,
+              decay: 0.5,
+              sustain: 0,
+              release: 0.001
+            },
+            pitchEnvelope: {
+              amount: 24,
+              attack: 0.001,
+              decay: 0.08,
+              sustain: 0,
+              release: 0.001
+            },
+            saturation: {
+              type: 'soft',
+              drive: 0.4,
+              mix: 0.6
+            }
+          }
+        ]
+      },
+      envelope: {
+        attack: 0.001,
+        decay: 0.45,
+        sustain: 0,
+        release: 0.001
+      },
+      filter: {
+        type: 'lowpass',
+        frequency: 150,
+        q: 0.7
+      },
+      effects: {
+        compressor: {
+          threshold: -10,
+          ratio: 8,
+          attack: 0.001,
+          release: 0.1,
+          knee: 2
+        }
+      },
+      timing: {
+        duration: 1
+      },
+      dynamics: {
+        velocity: 1.0,
+        normalize: true
+      },
+      metadata: {
+        name: '808 Kick',
+        category: 'other',
+        description: 'Classic TR-808 kick drum with pitch envelope',
+        tags: ['808', 'kick', 'drum', 'bass-drum']
+      }
+    };
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(true);
+  });
+});

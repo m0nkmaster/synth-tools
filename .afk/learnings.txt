@@ -213,3 +213,15 @@
 - Tempo sync formula documented: frequency = (bpm/60) / (4 × tempoMultiplier) with typical multiplier values (1=1 bar, 0.25=quarter note, 0.0625=1/16th note)
 - All parameter ranges use range() helper with BOUNDS object - no manual duplication needed
 - Guide uses descriptive comments explaining musical effects (e.g., "tremolo", "wah", "vibrato") to help AI understand use cases
+
+## Story: add-layer-lfo-unit-tests
+
+- Test file created at src/audio/layerLfo.test.ts following vitest patterns from synthesizer.test.ts
+- Tests use OfflineAudioContext for real Web Audio API testing (not mocked)
+- Property checks (`toHaveProperty`) used instead of instanceof checks to work in test environments where global types may not be available
+- All targets tested: gain, filter, pitch, pan, fmIndex, filterQ with null handling for optional nodes
+- Sync modes tested: free (default), retrigger, tempo with BPM calculation and fallback to 120 BPM
+- Delay and fade envelope tested with various combinations (delay only, fade only, both, zero)
+- Waveform types tested: sine, square, random (BufferSource vs OscillatorNode)
+- Fixed synthCore.ts to use property checks instead of instanceof OscillatorNode/AudioParam for test compatibility: check for 'detune' property and 'value' in detune object
+- Pattern: use `'detune' in source && source.detune && typeof source.detune === 'object' && 'value' in source.detune` instead of `instanceof OscillatorNode` for runtime compatibility
