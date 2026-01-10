@@ -14,6 +14,7 @@
 - BOUNDS is re-exported from src/utils/validation.ts, making it accessible throughout the codebase
 - All bounds follow the pattern: `{ min: number, max: number }` with descriptive comments
 - Tests verify bounds are accessible via BOUNDS exports (validation.test.ts)
+- Explicit tests for new bounds (timing.bpm, layer.pan, layerLfo) were added to validation.test.ts to verify accessibility
 
 ## Story: create-layer-lfo-schema
 
