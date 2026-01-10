@@ -256,35 +256,6 @@ const saturationSchema = z.object({
   mix: z.number().min(BOUNDS.saturation.mix.min).max(BOUNDS.saturation.mix.max),
 });
 
-const layerSchema = z.object({
-  type: layerTypeEnum,
-  gain: z.number().min(BOUNDS.gain.min).max(BOUNDS.gain.max),
-  envelope: envelopeSchema.optional(),
-  filter: layerFilterSchema.optional(),
-  saturation: saturationSchema.optional(),
-  oscillator: oscillatorConfigSchema.optional(),
-  noise: noiseConfigSchema.optional(),
-  fm: fmConfigSchema.optional(),
-  karplus: karplusConfigSchema.optional(),
-});
-
-const globalFilterSchema = z.object({
-  type: globalFilterTypeEnum,
-  frequency: z.number().min(BOUNDS.filter.frequency.min).max(BOUNDS.filter.frequency.max),
-  q: z.number().min(BOUNDS.filter.q.min).max(BOUNDS.filter.q.max),
-  gain: z.number().optional(), // dB for peaking filter
-  envelope: filterEnvelopeSchema.optional(),
-});
-
-const lfoSchema = z.object({
-  waveform: lfoWaveformEnum,
-  frequency: z.number().min(BOUNDS.lfo.frequency.min).max(BOUNDS.lfo.frequency.max),
-  depth: z.number().min(BOUNDS.lfo.depth.min).max(BOUNDS.lfo.depth.max),
-  target: lfoTargetEnum,
-  delay: z.number().min(BOUNDS.lfo.delay.min).max(BOUNDS.lfo.delay.max).optional(),
-  fade: z.number().min(BOUNDS.lfo.fade.min).max(BOUNDS.lfo.fade.max).optional(),
-});
-
 export const layerLfoSchema = z.object({
   waveform: lfoWaveformEnum,
   frequency: z.number().min(BOUNDS.layerLfo.frequency.min).max(BOUNDS.layerLfo.frequency.max),
@@ -307,6 +278,67 @@ export const layerLfoSchema = z.object({
     path: ['tempoMultiplier'],
   }
 );
+
+const layerSchema = z.object({
+  type: layerTypeEnum,
+  gain: z.number().min(BOUNDS.gain.min).max(BOUNDS.gain.max),
+  envelope: envelopeSchema.optional(),
+  filter: layerFilterSchema.optional(),
+  saturation: saturationSchema.optional(),
+  oscillator: oscillatorConfigSchema.optional(),
+  noise: noiseConfigSchema.optional(),
+  fm: fmConfigSchema.optional(),
+  karplus: karplusConfigSchema.optional(),
+  pan: z.number().min(BOUNDS.layer.pan.min).max(BOUNDS.layer.pan.max).optional(),
+  lfos: z.array(layerLfoSchema).max(2).optional(),
+}).refine(
+  (data) => {
+    // fmIndex target only valid for FM layers
+    if (data.lfos) {
+      const hasFmIndexTarget = data.lfos.some(lfo => lfo.target === 'fmIndex');
+      if (hasFmIndexTarget && data.type !== 'fm') {
+        return false;
+      }
+    }
+    return true;
+  },
+  {
+    message: 'fmIndex target can only be used with FM layers',
+    path: ['lfos'],
+  }
+).refine(
+  (data) => {
+    // filter/filterQ targets only valid when layer has filter
+    if (data.lfos) {
+      const hasFilterTarget = data.lfos.some(lfo => lfo.target === 'filter' || lfo.target === 'filterQ');
+      if (hasFilterTarget && !data.filter) {
+        return false;
+      }
+    }
+    return true;
+  },
+  {
+    message: 'filter and filterQ targets can only be used when layer has a filter',
+    path: ['lfos'],
+  }
+);
+
+const globalFilterSchema = z.object({
+  type: globalFilterTypeEnum,
+  frequency: z.number().min(BOUNDS.filter.frequency.min).max(BOUNDS.filter.frequency.max),
+  q: z.number().min(BOUNDS.filter.q.min).max(BOUNDS.filter.q.max),
+  gain: z.number().optional(), // dB for peaking filter
+  envelope: filterEnvelopeSchema.optional(),
+});
+
+const lfoSchema = z.object({
+  waveform: lfoWaveformEnum,
+  frequency: z.number().min(BOUNDS.lfo.frequency.min).max(BOUNDS.lfo.frequency.max),
+  depth: z.number().min(BOUNDS.lfo.depth.min).max(BOUNDS.lfo.depth.max),
+  target: lfoTargetEnum,
+  delay: z.number().min(BOUNDS.lfo.delay.min).max(BOUNDS.lfo.delay.max).optional(),
+  fade: z.number().min(BOUNDS.lfo.fade.min).max(BOUNDS.lfo.fade.max).optional(),
+});
 
 const distortionSchema = z.object({
   type: distortionTypeEnum,
