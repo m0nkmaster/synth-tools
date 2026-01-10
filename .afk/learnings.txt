@@ -149,3 +149,13 @@
 - In static synth: pass `isFMLayerResult(result) ? result.modulationOutput : null` to createLayerLFO
 - In realtime synth: same pattern - pass FM modulation output when layer is FM
 - Pattern: add optional parameter to createLayerLFO, check if provided, modulate gain parameter, return null outputNode (doesn't change signal routing)
+
+## Story: implement-layer-lfo-filterq-target
+
+- filterQ target modulates layerFilterNode.Q with depth * baseQ scaling (similar pattern to filter target which modulates frequency)
+- filterQ target only works when layerFilterNode exists (already handled by nullable parameter in createLayerLFO signature)
+- Schema validation already ensures filterQ target only works when filter exists (refine check in layerSchema checks for 'filter' or 'filterQ' targets)
+- filterQ target was already added to layerLfoTargetEnum schema in previous story - no schema changes needed
+- Pattern: check if layerFilterNode exists, get base Q value from layerFilterNode.Q.value, create gain node with depth * baseQ scaling, connect to Q parameter
+- Returns null outputNode (doesn't change signal routing) - same pattern as filter, gain, pitch, and fmIndex targets
+- Creates dynamic resonance modulation (wah-like effect) by modulating filter Q parameter
