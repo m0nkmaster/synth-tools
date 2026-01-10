@@ -16,7 +16,7 @@
         "Run bun test to verify layer LFOs produce audible modulation"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },

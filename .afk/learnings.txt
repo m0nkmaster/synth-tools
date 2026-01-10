@@ -90,3 +90,15 @@
 - Tempo sync frequency calculation happens before creating oscillator, so the calculated frequency is used for both OscillatorNode and BufferSource (random waveform)
 - Sync mode is read from `lfo.sync` and defaults to 'free' per schema, but defensive check ensures runtime safety
 - All sync modes start the LFO source at `startTime` - the difference is only in frequency calculation (tempo vs direct frequency)
+
+## Story: integrate-layer-lfos-static-synth
+
+- Layer LFO integration happens after layer gain is created but before pushing to layerResults array
+- Must reuse existing layerFilter node (created earlier in the signal chain) rather than creating a new one
+- Store layerFilter in a variable (`let layerFilter: BiquadFilterNode | null = null`) before conditional creation to reuse for LFO processing
+- Import createLayerLFO from synthCore: `import { ..., createLayerLFO, ... } from './synthCore'`
+- Pass config.timing.bpm (which may be undefined) to createLayerLFO - function handles undefined with fallback to 120 BPM
+- Track LFO sources in allSources array for cleanup: `allSources.push(...lfoResult.sources)`
+- Most LFO targets return `outputNode: null` (gain, filter, pitch) - only pan target (not yet implemented) returns a new output node
+- LFO processing order: after filter and saturation are connected, but before layerGain is connected to mixer (in Pass 2)
+- Layer LFOs modulate layer-specific nodes (layerGain, layerFilter, oscillatorSources) rather than global nodes

@@ -11,6 +11,7 @@ import {
   createSaturation,
   createEffectsChain,
   createLFO,
+  createLayerLFO,
   applyADSREnvelope,
   applyReleaseEnvelope,
   applyFilterEnvelope,
@@ -203,15 +204,16 @@ export class RealtimeSynth {
 
       // Layer filter with envelope (matching static synth)
       let layerOutput: AudioNode = result.output;
+      let layerFilter: BiquadFilterNode | null = null;
       if (layer.filter) {
-        const lf = createFilter(ctx, layer.filter);
-        result.output.connect(lf);
-        layerOutput = lf;
+        layerFilter = createFilter(ctx, layer.filter);
+        result.output.connect(layerFilter);
+        layerOutput = layerFilter;
         
         // Apply filter envelope if defined
         if (layer.filter.envelope) {
           applyFilterEnvelope(
-            lf.frequency,
+            layerFilter.frequency,
             layer.filter.frequency,
             layer.filter.envelope,
             startTime
@@ -239,6 +241,31 @@ export class RealtimeSynth {
       }
 
       layerOutput.connect(layerGain);
+      
+      // Process layer LFOs if present
+      if (layer.lfos && layer.lfos.length > 0) {
+        for (const lfo of layer.lfos) {
+          const lfoResult = createLayerLFO(
+            ctx,
+            lfo,
+            layerGain,
+            layerFilter,
+            result.sources,
+            startTime,
+            this.config.timing.bpm
+          );
+          // Track LFO sources for cleanup
+          lfoSources.push(...lfoResult.sources);
+          // Handle outputNode if it changes signal routing (most targets return null)
+          if (lfoResult.outputNode) {
+            // If LFO returns a new output node, update layerOutput
+            // Note: This is rare (only pan target), and we've already connected layerOutput to layerGain
+            // In practice, pan LFO would need to be handled differently, but for now we track it
+            layerOutput = lfoResult.outputNode;
+          }
+        }
+      }
+      
       layerInfos.push({ layerIndex: i, layer, layerGain, result });
     }
 
