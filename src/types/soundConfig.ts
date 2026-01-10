@@ -285,6 +285,29 @@ const lfoSchema = z.object({
   fade: z.number().min(BOUNDS.lfo.fade.min).max(BOUNDS.lfo.fade.max).optional(),
 });
 
+export const layerLfoSchema = z.object({
+  waveform: lfoWaveformEnum,
+  frequency: z.number().min(BOUNDS.layerLfo.frequency.min).max(BOUNDS.layerLfo.frequency.max),
+  depth: z.number().min(BOUNDS.layerLfo.depth.min).max(BOUNDS.layerLfo.depth.max),
+  target: layerLfoTargetEnum,
+  delay: z.number().min(BOUNDS.layerLfo.delay.min).max(BOUNDS.layerLfo.delay.max).optional(),
+  fade: z.number().min(BOUNDS.layerLfo.fade.min).max(BOUNDS.layerLfo.fade.max).optional(),
+  sync: lfoSyncModeEnum.default('free'),
+  tempoMultiplier: z.number().min(BOUNDS.layerLfo.tempoMultiplier.min).max(BOUNDS.layerLfo.tempoMultiplier.max).optional(),
+}).refine(
+  (data) => {
+    // tempoMultiplier only meaningful when sync='tempo'
+    if (data.tempoMultiplier !== undefined && data.sync !== 'tempo') {
+      return false;
+    }
+    return true;
+  },
+  {
+    message: 'tempoMultiplier can only be set when sync is "tempo"',
+    path: ['tempoMultiplier'],
+  }
+);
+
 const distortionSchema = z.object({
   type: distortionTypeEnum,
   amount: z.number().min(BOUNDS.distortion.amount.min).max(BOUNDS.distortion.amount.max),

@@ -5,3 +5,12 @@
 - All enums follow the pattern: `export const enumName = z.enum(['value1', 'value2', ...])`
 - Tests pass without any changes needed - the enums are purely type definitions
 - The codebase uses strict TypeScript and Zod for validation
+
+## Story: add-layer-lfo-bounds
+
+- BOUNDS object is defined in soundConfig.ts in the "Parameter Bounds (centralized)" section (around line 30-130)
+- BOUNDS structure uses nested objects: `timing: { duration: { min, max }, bpm: { min, max } }`
+- New bounds sections can be added directly to BOUNDS object (e.g., `layer: { pan: { min, max } }`, `layerLfo: { ... }`)
+- BOUNDS is re-exported from src/utils/validation.ts, making it accessible throughout the codebase
+- All bounds follow the pattern: `{ min: number, max: number }` with descriptive comments
+- Tests verify bounds are accessible via BOUNDS exports (validation.test.ts)

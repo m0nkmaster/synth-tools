@@ -4,6 +4,7 @@
 
 import { describe, test, expect } from 'vitest';
 import { clamp, validateSoundConfig, validateSoundConfigJSON, BOUNDS } from './validation';
+import { layerLfoSchema } from '../types/soundConfig';
 
 describe('clamp', () => {
   test('clamps value below min', () => {
@@ -115,5 +116,101 @@ describe('BOUNDS', () => {
     expect(BOUNDS.oscillator.frequency.max).toBe(20000);
     expect(BOUNDS.timing.duration.min).toBe(0.1);
     expect(BOUNDS.timing.duration.max).toBe(12);
+  });
+});
+
+describe('layerLfoSchema', () => {
+  test('validates correct layer LFO config', () => {
+    const validLfo = {
+      waveform: 'sine',
+      frequency: 2.5,
+      depth: 0.5,
+      target: 'gain',
+      sync: 'free',
+    };
+    const result = layerLfoSchema.safeParse(validLfo);
+    expect(result.success).toBe(true);
+  });
+
+  test('validates layer LFO with optional fields', () => {
+    const validLfo = {
+      waveform: 'triangle',
+      frequency: 1.0,
+      depth: 0.3,
+      target: 'filter',
+      delay: 0.5,
+      fade: 0.2,
+      sync: 'retrigger',
+    };
+    const result = layerLfoSchema.safeParse(validLfo);
+    expect(result.success).toBe(true);
+  });
+
+  test('validates tempo sync with tempoMultiplier', () => {
+    const validLfo = {
+      waveform: 'sine',
+      frequency: 1.0,
+      depth: 0.5,
+      target: 'pitch',
+      sync: 'tempo',
+      tempoMultiplier: 1.0,
+    };
+    const result = layerLfoSchema.safeParse(validLfo);
+    expect(result.success).toBe(true);
+  });
+
+  test('rejects tempoMultiplier when sync is not tempo', () => {
+    const invalidLfo = {
+      waveform: 'sine',
+      frequency: 1.0,
+      depth: 0.5,
+      target: 'gain',
+      sync: 'free',
+      tempoMultiplier: 1.0,
+    };
+    const result = layerLfoSchema.safeParse(invalidLfo);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some(issue => 
+        issue.path.includes('tempoMultiplier') && 
+        issue.message.includes('tempo')
+      )).toBe(true);
+    }
+  });
+
+  test('defaults sync to free when not provided', () => {
+    const lfo = {
+      waveform: 'sine',
+      frequency: 1.0,
+      depth: 0.5,
+      target: 'gain',
+    };
+    const result = layerLfoSchema.safeParse(lfo);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.sync).toBe('free');
+    }
+  });
+
+  test('rejects out-of-range frequency', () => {
+    const invalidLfo = {
+      waveform: 'sine',
+      frequency: 25, // exceeds max of 20
+      depth: 0.5,
+      target: 'gain',
+    };
+    const result = layerLfoSchema.safeParse(invalidLfo);
+    expect(result.success).toBe(false);
+  });
+
+  test('rejects out-of-range depth', () => {
+    const invalidLfo = {
+      waveform: 'sine',
+      frequency: 1.0,
+      depth: 1.5, // exceeds max of 1
+      target: 'gain',
+    };
+    const result = layerLfoSchema.safeParse(invalidLfo);
+    expect(result.success).toBe(false);
   });
 });
