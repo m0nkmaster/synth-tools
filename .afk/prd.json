@@ -125,7 +125,7 @@
         "Run bun test to verify no regressions"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },

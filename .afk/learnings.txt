@@ -63,3 +63,11 @@
 - Sync modes: free/retrigger use frequency directly, tempo sync calculates from BPM (implemented structure, full sync handling in later story)
 - Import LayerLFOConfig type from soundConfig.ts: `import type { LayerLFOConfig } from '../types/soundConfig'`
 - Function placed after createLFO function in synthCore.ts (around line 1089+) for logical grouping
+
+## Story: implement-layer-lfo-filter-target
+
+- Filter target modulation follows the same pattern as global LFO filter modulation (lines 1056-1064)
+- Pattern: create filterGain node, set gain.value to `filterNode.frequency.value * safeDepth`, connect lfoGain -> filterGain -> filterNode.frequency
+- Filter target only works when layerFilterNode is provided (null check required)
+- Modulation scales by base frequency and depth to ensure proportional effect (wah/auto-wah)
+- Returns `{ sources, outputNode: null }` - filter modulation doesn't change signal routing

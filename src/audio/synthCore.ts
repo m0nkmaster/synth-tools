@@ -1203,6 +1203,23 @@ export function createLayerLFO(
       return { sources, outputNode: null };
     }
 
+    case 'pitch': {
+      // Modulate detune of all oscillators (in cents, ±1200 = ±1 octave)
+      // Creates vibrato effect
+      const detuneAmount = safeDepth * 100; // depth 1 = 100 cents = 1 semitone
+      const detuneGain = ctx.createGain();
+      detuneGain.gain.value = safe(detuneAmount, 50);
+      lfoGain.connect(detuneGain);
+
+      // Connect to all oscillator detune parameters
+      for (const source of oscillatorSources) {
+        if (source instanceof OscillatorNode) {
+          detuneGain.connect(source.detune);
+        }
+      }
+      return { sources, outputNode: null };
+    }
+
     default:
       // Other targets will be implemented in later stories
       return { sources, outputNode: null };
