@@ -11,9 +11,9 @@
     }
   ],
   "feedback_loops": {
-    "lint": "npm run lint",
-    "test": "npm test",
-    "build": "npm run build",
+    "lint": "bun run lint",
+    "test": "bun test",
+    "build": "bun run build",
     "custom": {}
   },
   "limits": {
