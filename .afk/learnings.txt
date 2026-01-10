@@ -248,3 +248,14 @@
 - Multi-LFO examples demonstrate using maximum 2 LFOs per layer with different targets and sync modes
 - Examples follow existing preset structure: synthesis.layers[], envelope, filter, effects, timing, dynamics, metadata
 - Build process automatically includes new example files in dist/assets/ - no manual configuration needed
+
+## Story: verify-backwards-compatibility
+
+- Backwards compatibility tests load example files using Node.js fs module (`readdirSync`, `readFileSync`) since `import.meta.glob` is not available in test environment
+- Tests focus on LFO-related validation errors specifically, not all validation errors (some examples have pre-existing schema issues like invalid category values)
+- Pattern for filtering LFO-related errors: `result.errors.filter(e => e.path.includes('lfos') || e.path.includes('layer') && e.path.includes('pan') || e.path.includes('timing') && e.path.includes('bpm'))`
+- Backwards compatibility verified for: configs without lfos array (optional field), configs without layer.pan (optional field), configs without timing.bpm (optional field)
+- Global LFO still works independently of layer LFOs - both can coexist in the same config
+- Global LFO targets (pitch, filter, amplitude, pan) are separate from layer LFO targets (gain, filter, pitch, pan, fmIndex, filterQ)
+- Example files may have pre-existing validation issues unrelated to layer LFOs (e.g., invalid category enum values) - these should be filtered out when testing backwards compatibility
+- Tests verify that optional fields (lfos, pan, bpm) don't cause validation errors when missing, ensuring existing configs continue to work
