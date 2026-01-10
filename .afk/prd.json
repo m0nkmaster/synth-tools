@@ -86,7 +86,7 @@
         "Run bun test to verify FM index modulation works"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },

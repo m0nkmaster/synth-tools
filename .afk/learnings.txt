@@ -139,3 +139,13 @@
 - Both synthesizers check if returned outputNode is different from current chain/layerOutput before reconnecting (prevents unnecessary disconnects)
 - When panner already exists and pan target is used, modulate existing panner and return it (synthesizer handles routing check)
 - Pattern: add optional parameter to createLayerLFO, create panner if needed, modulate pan parameter, return panner as outputNode
+
+## Story: implement-layer-lfo-fmindex-target
+
+- fmIndex target requires adding `fmModulationOutput` parameter to `createLayerLFO` function signature (optional GainNode, defaults to null)
+- createFMLayer already exposes modulationOutput gain node in FMLayerResult interface - no changes needed to createFMLayer
+- fmIndex target modulates fmModulationOutput.gain with depth scaling (same pattern as gain target)
+- Schema validation already ensures fmIndex target only works for FM layers (refine check in layerSchema)
+- In static synth: pass `isFMLayerResult(result) ? result.modulationOutput : null` to createLayerLFO
+- In realtime synth: same pattern - pass FM modulation output when layer is FM
+- Pattern: add optional parameter to createLayerLFO, check if provided, modulate gain parameter, return null outputNode (doesn't change signal routing)
