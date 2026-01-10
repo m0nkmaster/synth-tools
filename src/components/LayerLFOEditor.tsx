@@ -113,6 +113,7 @@ function MiniKnob({ value, min, max, onChange, label, color, logarithmic, disabl
       hasDragged.current = true;
     };
 
+    const mouseMoveHandler = (e: MouseEvent) => moveHandler(e.clientY);
     const touchMoveHandler = (e: TouchEvent) => {
       e.preventDefault();
       moveHandler(e.touches[0].clientY);
@@ -122,13 +123,13 @@ function MiniKnob({ value, min, max, onChange, label, color, logarithmic, disabl
       setDragging(false);
     };
 
-    window.addEventListener('mousemove', (e) => moveHandler(e.clientY));
+    window.addEventListener('mousemove', mouseMoveHandler);
     window.addEventListener('mouseup', up);
     window.addEventListener('touchmove', touchMoveHandler, { passive: false });
     window.addEventListener('touchend', up);
 
     return () => {
-      window.removeEventListener('mousemove', (e) => moveHandler(e.clientY));
+      window.removeEventListener('mousemove', mouseMoveHandler);
       window.removeEventListener('mouseup', up);
       window.removeEventListener('touchmove', touchMoveHandler);
       window.removeEventListener('touchend', up);
