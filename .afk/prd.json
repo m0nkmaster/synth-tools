@@ -92,7 +92,7 @@
         "Run bun test to verify type is exported correctly"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },
