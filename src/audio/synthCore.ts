@@ -967,6 +967,11 @@ export interface LFOConfig {
 }
 
 /**
+ * Layer LFO configuration
+ */
+import type { LayerLFOConfig } from '../types/soundConfig';
+
+/**
  * Create and apply LFO modulation
  * Returns the output node (if routing changes signal path) and LFO sources for cleanup
  */
@@ -1083,6 +1088,110 @@ export function createLFO(
 
     default:
       return { output: null, sources };
+  }
+}
+
+/**
+ * Create and apply per-layer LFO modulation
+ * Returns the output node (if routing changes signal path) and LFO sources for cleanup
+ */
+export function createLayerLFO(
+  ctx: AnyAudioContext,
+  lfo: LayerLFOConfig,
+  layerGainNode: GainNode | null,
+  layerFilterNode: BiquadFilterNode | null,
+  oscillatorSources: AudioScheduledSourceNode[],
+  startTime: number,
+  bpm?: number
+): { sources: AudioScheduledSourceNode[]; outputNode: AudioNode | null } {
+  const sources: AudioScheduledSourceNode[] = [];
+  const delay = Math.max(BOUNDS.layerLfo.delay.min, Math.min(BOUNDS.layerLfo.delay.max, safe(lfo.delay, 0)));
+  const fade = Math.max(BOUNDS.layerLfo.fade.min, Math.min(BOUNDS.layerLfo.fade.max, safe(lfo.fade, 0)));
+  const safeDepth = Math.max(BOUNDS.layerLfo.depth.min, Math.min(BOUNDS.layerLfo.depth.max, safe(lfo.depth, 0.5)));
+  
+  // Calculate frequency based on sync mode
+  // For now, handle free/retrigger (same as free), tempo sync will be added in later story
+  let safeFreq: number;
+  if (lfo.sync === 'tempo') {
+    // Tempo sync: frequency = (bpm/60) / (4 * tempoMultiplier)
+    // Fall back to 120 BPM if not provided
+    const effectiveBpm = bpm ?? 120;
+    const tempoMult = safe(lfo.tempoMultiplier, 1);
+    safeFreq = (effectiveBpm / 60) / (4 * tempoMult);
+  } else {
+    // Free or retrigger: use frequency directly
+    safeFreq = Math.max(BOUNDS.layerLfo.frequency.min, Math.min(BOUNDS.layerLfo.frequency.max, safe(lfo.frequency, 1)));
+  }
+
+  // Create LFO source
+  let lfoSource: AudioScheduledSourceNode;
+  if (lfo.waveform === 'random') {
+    // Random LFO using buffer source
+    const bufferSize = ctx.sampleRate * 10; // 10 seconds of random
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    const samplesPerStep = Math.max(1, Math.floor(ctx.sampleRate / (safeFreq * 10)));
+    let currentValue = Math.random() * 2 - 1;
+    for (let i = 0; i < bufferSize; i++) {
+      if (i % samplesPerStep === 0) {
+        currentValue = Math.random() * 2 - 1;
+      }
+      data[i] = currentValue;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    lfoSource = source;
+  } else {
+    const osc = ctx.createOscillator();
+    osc.type = lfo.waveform;
+    osc.frequency.value = Math.max(0.01, safeFreq);
+    lfoSource = osc;
+  }
+
+  // LFO gain with delay/fade envelope
+  const lfoGain = ctx.createGain();
+  lfoGain.gain.setValueAtTime(0, startTime);
+  if (delay > 0) {
+    lfoGain.gain.setValueAtTime(0, startTime + delay);
+    if (fade > 0) {
+      lfoGain.gain.linearRampToValueAtTime(1, startTime + delay + fade);
+    } else {
+      lfoGain.gain.setValueAtTime(1, startTime + delay);
+    }
+  } else if (fade > 0) {
+    lfoGain.gain.linearRampToValueAtTime(1, startTime + fade);
+  } else {
+    lfoGain.gain.setValueAtTime(1, startTime);
+  }
+
+  lfoSource.connect(lfoGain);
+  lfoSource.start(startTime);
+  sources.push(lfoSource);
+
+  // Route LFO based on target
+  switch (lfo.target) {
+    case 'gain': {
+      // Modulate layerGainNode.gain with depth scaling
+      // LFO oscillates -1 to 1, we want to modulate around the base gain value
+      // Scale by depth to create tremolo effect
+      if (layerGainNode) {
+        // Get the base gain value (may be set by envelope or static value)
+        // The LFO will modulate around whatever value is currently set
+        // Scale the LFO by depth to control modulation amount
+        const modulationGain = ctx.createGain();
+        modulationGain.gain.value = safeDepth;
+        lfoGain.connect(modulationGain);
+        // Connect to layerGainNode.gain parameter
+        // This adds the LFO signal to the existing gain value
+        modulationGain.connect(layerGainNode.gain);
+      }
+      return { sources, outputNode: null };
+    }
+
+    default:
+      // Other targets will be implemented in later stories
+      return { sources, outputNode: null };
   }
 }
 
