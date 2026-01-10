@@ -64,7 +64,7 @@
         "Run bun test to verify existing configs still validate"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },

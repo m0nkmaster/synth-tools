@@ -26,3 +26,13 @@
 - Schemas should be exported with `export const` if they'll be used elsewhere (prevents lint errors)
 - Validation tests go in `src/utils/validation.test.ts` and import schemas directly from `soundConfig.ts`
 - The pattern for conditional validation: `.refine((data) => condition, { message: '...', path: ['field'] })`
+
+## Story: update-layer-schema-with-lfos
+
+- Schema definition order matters - schemas must be defined before they're referenced (layerLfoSchema must come before layerSchema)
+- When adding fields that reference other schemas, ensure referenced schemas are defined first to avoid "Cannot access before initialization" errors
+- Multiple `.refine()` calls can be chained on a schema: `.refine(...).refine(...)`
+- Validation refinements check array contents using `.some()`: `data.lfos.some(lfo => lfo.target === 'fmIndex')`
+- The `path` in refine error messages should point to the field being validated (e.g., `path: ['lfos']` for LFO array validation)
+- Optional array fields use `.optional()`: `lfos: z.array(layerLfoSchema).max(2).optional()`
+- Array max length validation uses `.max()`: `z.array(schema).max(2)`

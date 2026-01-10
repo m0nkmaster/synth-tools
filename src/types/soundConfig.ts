@@ -406,6 +406,7 @@ const timingSchema = z.object({
   duration: z.number().transform(v => 
     Math.max(BOUNDS.timing.duration.min, Math.min(BOUNDS.timing.duration.max, v))
   ),
+  bpm: z.number().min(BOUNDS.timing.bpm.min).max(BOUNDS.timing.bpm.max).optional(),
 });
 
 const dynamicsSchema = z.object({
