@@ -117,6 +117,29 @@ describe('BOUNDS', () => {
     expect(BOUNDS.timing.duration.min).toBe(0.1);
     expect(BOUNDS.timing.duration.max).toBe(12);
   });
+
+  test('exports timing.bpm bounds', () => {
+    expect(BOUNDS.timing.bpm.min).toBe(20);
+    expect(BOUNDS.timing.bpm.max).toBe(300);
+  });
+
+  test('exports layer.pan bounds', () => {
+    expect(BOUNDS.layer.pan.min).toBe(-1);
+    expect(BOUNDS.layer.pan.max).toBe(1);
+  });
+
+  test('exports layerLfo bounds', () => {
+    expect(BOUNDS.layerLfo.frequency.min).toBe(0.01);
+    expect(BOUNDS.layerLfo.frequency.max).toBe(20);
+    expect(BOUNDS.layerLfo.depth.min).toBe(0);
+    expect(BOUNDS.layerLfo.depth.max).toBe(1);
+    expect(BOUNDS.layerLfo.delay.min).toBe(0);
+    expect(BOUNDS.layerLfo.delay.max).toBe(10);
+    expect(BOUNDS.layerLfo.fade.min).toBe(0);
+    expect(BOUNDS.layerLfo.fade.max).toBe(10);
+    expect(BOUNDS.layerLfo.tempoMultiplier.min).toBe(0.0625);
+    expect(BOUNDS.layerLfo.tempoMultiplier.max).toBe(16);
+  });
 });
 
 describe('layerLfoSchema', () => {
