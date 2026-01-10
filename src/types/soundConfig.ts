@@ -646,6 +646,7 @@ SCHEMA:
     "layers": [{
       "type": ${enumStr(layerTypeEnum)},
       "gain": number ${range(b.gain)},
+      "pan": number ${range(b.layer.pan)} (optional: -1=left, 0=center, 1=right),
       "envelope": { "attack": number ${range(b.envelope.attack, 's')}, "decay": number ${range(b.envelope.decay, 's')}, "sustain": number ${range(b.envelope.sustain)}, "release": number ${range(b.envelope.release, 's')} },
       "filter": {
         "type": ${enumStr(filterTypeEnum)},
@@ -664,7 +665,8 @@ SCHEMA:
       },
       "fm": { "ratio": number ${range(b.fm.ratio)} (frequency multiplier relative to base pitch), "waveform": ${enumStr(waveformEnum)}, "modulationIndex": number ${range(b.fm.modulationIndex)} (FM depth: Hz deviation = value × carrierFreqHz), "feedback": number ${range(b.fm.feedback)} (self-modulation: 0=none, >0.3=metallic, >0.7=harsh), "modulatesLayer": number (optional: index of FM layer to modulate; when set, this layer's output routes to target layer's frequency input instead of audio output), "envelope": { "attack": number, "decay": number, "sustain": number, "release": number } (optional: modulates FM depth over time) },
       "noise": { "type": ${enumStr(noiseTypeEnum)} },
-      "karplus": { "frequency": number ${range(b.karplus.frequency, 'Hz')}, "damping": number ${range(b.karplus.damping)} (0=long sustain, 1=short pluck), "inharmonicity": number ${range(b.karplus.inharmonicity)} (0=pure/plucked, 0.3-0.5=piano, 1=bell) }
+      "karplus": { "frequency": number ${range(b.karplus.frequency, 'Hz')}, "damping": number ${range(b.karplus.damping)} (0=long sustain, 1=short pluck), "inharmonicity": number ${range(b.karplus.inharmonicity)} (0=pure/plucked, 0.3-0.5=piano, 1=bell) },
+      "lfos": [{ "waveform": ${enumStr(lfoWaveformEnum)}, "frequency": number ${range(b.layerLfo.frequency, 'Hz')}, "depth": number ${range(b.layerLfo.depth)}, "target": ${enumStr(layerLfoTargetEnum)} (gain=tremolo, filter=wah, pitch=vibrato, pan, fmIndex=FM depth, filterQ=resonance), "delay": number ${range(b.layerLfo.delay, 's')} (optional), "fade": number ${range(b.layerLfo.fade, 's')} (optional), "sync": ${enumStr(lfoSyncModeEnum)} (default: "free"), "tempoMultiplier": number ${range(b.layerLfo.tempoMultiplier)} (optional: only when sync="tempo") }] (optional: max 2 LFOs per layer)
     }]
   },
   "envelope": { "attack": number ${range(b.envelope.attack, 's')}, "decay": number ${range(b.envelope.decay, 's')}, "sustain": number ${range(b.envelope.sustain)}, "release": number ${range(b.envelope.release, 's')} },
@@ -692,7 +694,7 @@ SCHEMA:
     "chorus": { "rate": number ${range(b.chorus.rate, 'Hz')}, "depth": number ${range(b.chorus.depth)}, "mix": number ${range(b.chorus.mix)}, "feedback": number ${range(b.chorus.feedback)}, "delay": number ${range(b.chorus.delay, 'ms')} (1-5=flanger, 20-50=chorus) },
     "eq": { "low": { "frequency": number (20-2000 Hz), "gain": number ${range(b.eq.gain, 'dB')} }, "mid": { "frequency": number (100-10000 Hz), "gain": number ${range(b.eq.gain, 'dB')}, "q": number ${range(b.eq.q)} }, "high": { "frequency": number (1000-20000 Hz), "gain": number ${range(b.eq.gain, 'dB')} } }
   },
-  "timing": { "duration": number ${range(b.timing.duration, 's')} },
+  "timing": { "duration": number ${range(b.timing.duration, 's')}, "bpm": number ${range(b.timing.bpm)} (optional: for tempo-synced LFOs) },
   "dynamics": { "velocity": number ${range(b.dynamics.velocity)}, "normalize": boolean },
   "metadata": { "name": string, "category": ${enumStr(categoryEnum)}, "description": string, "tags": string[] }
 }`;

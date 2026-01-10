@@ -181,3 +181,13 @@
 - Remove button handled by LayerLFOEditor component (onRemove callback)
 - When removing last LFO, set lfos to undefined (not empty array) to match schema optionality
 - LayerLFOEditor imported from '../components/LayerLFOEditor' and passed layer, lfo, onUpdate, onRemove props
+
+## Story: add-bpm-control-to-timing-section
+
+- BPM field already exists in timing schema as optional (soundConfig.ts line 409) - no schema changes needed
+- Timing section is in WAVEFORM panel header (SynthesizerUI.tsx around line 2116-2126)
+- updateBPM function follows same pattern as updateDuration: `setConfig({ ...config, timing: { ...config.timing, bpm } })`
+- BPM input field uses type="number" with min/max attributes (20-300) matching BOUNDS.timing.bpm
+- Input field handles optional value: empty string sets to undefined, validates range before updating
+- BPM input placed below duration slider in timing section for logical grouping
+- Input styling matches existing TE design system (border, borderRadius, padding, colors from TE tokens)

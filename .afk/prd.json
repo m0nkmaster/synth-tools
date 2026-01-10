@@ -157,7 +157,7 @@
         "Run bun test to verify BPM control works"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },
