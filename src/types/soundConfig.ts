@@ -18,6 +18,8 @@ export const saturationTypeEnum = z.enum(['soft', 'hard', 'tube', 'tape']);
 export const distortionTypeEnum = z.enum(['soft', 'hard', 'fuzz', 'bitcrush', 'waveshaper']);
 export const lfoWaveformEnum = z.enum(['sine', 'square', 'sawtooth', 'triangle', 'random']);
 export const lfoTargetEnum = z.enum(['pitch', 'filter', 'amplitude', 'pan']);
+export const layerLfoTargetEnum = z.enum(['gain', 'filter', 'pitch', 'pan', 'fmIndex', 'filterQ']);
+export const lfoSyncModeEnum = z.enum(['free', 'retrigger', 'tempo']);
 export const categoryEnum = z.enum(['kick', 'snare', 'hihat', 'tom', 'perc', 'bass', 'lead', 'pad', 'fx', 'other']);
 export const subOctaveEnum = z.enum(['-1', '-2']).transform(v => parseInt(v) as -1 | -2);
 
