@@ -191,3 +191,14 @@
 - Input field handles optional value: empty string sets to undefined, validates range before updating
 - BPM input placed below duration slider in timing section for logical grouping
 - Input styling matches existing TE design system (border, borderRadius, padding, colors from TE tokens)
+
+## Story: update-ai-schema-prompt-layer-lfos
+
+- generateSchemaPrompt function uses template literals with enumStr() and range() helpers to auto-generate schema strings
+- Layer schema updates require adding fields in the correct position within the layers array definition
+- Pan field added after gain, before envelope (logical grouping with other layer-level parameters)
+- LFOs array added after karplus, before closing brace (placed at end of layer type-specific configs)
+- LFO schema includes all fields: waveform (enum), frequency (range), depth (range), target (enum), delay (optional range), fade (optional range), sync (enum with default), tempoMultiplier (optional range, only when sync='tempo')
+- Timing schema bpm field added as optional with range bounds and descriptive comment
+- Schema prompt uses descriptive comments in parentheses to guide AI (e.g., "optional: for tempo-synced LFOs", "max 2 LFOs per layer")
+- All enum values and bounds are auto-generated from Zod schemas and BOUNDS object - no manual duplication needed

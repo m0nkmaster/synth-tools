@@ -788,6 +788,16 @@ PER-LAYER PROCESSING:
 - filter: ${enumStr(filterTypeEnum)}. Frequency ${range(b.filter.frequency, 'Hz')}, Q ${range(b.filter.q)} (typical: 0.5-2.0). Envelope amount ${range(b.filter.envelopeAmount, 'Hz')} (±2000-4000 typical sweep)
 - saturation: ${enumStr(saturationTypeEnum)} (PER-LAYER only, subtle coloration). Drive ${range(b.saturation.drive)} (0.1-0.3 typical), mix ${range(b.saturation.mix)}
 
+PER-LAYER LFOs (max 2 per layer):
+- waveform: ${enumStr(lfoWaveformEnum)}. sine=smooth, square=stepped, sawtooth=ramp, triangle=linear, random=chaotic
+- frequency: ${range(b.layerLfo.frequency, 'Hz')} (used when sync='free' or 'retrigger'). Typical: 0.1-0.5Hz=slow sweep, 2-6Hz=vibrato/tremolo, 6-12Hz=fast mod
+- depth: ${range(b.layerLfo.depth)}. Target-dependent: gain=0.3-0.6 (tremolo), filter=0.3-0.7 (wah), pitch=0.02-0.05 (subtle vibrato), pan=0.3-0.6, fmIndex=0.1-0.3, filterQ=0.2-0.5
+- target: ${enumStr(layerLfoTargetEnum)}. gain=tremolo (amplitude modulation), filter=wah (filter sweep), pitch=vibrato (pitch modulation), pan=stereo movement, fmIndex=FM depth modulation (FM layers only), filterQ=resonance modulation (requires filter)
+- delay: ${range(b.layerLfo.delay, 's')} (optional: seconds before LFO starts, 0=immediate, 0.5-2s=expressive delay)
+- fade: ${range(b.layerLfo.fade, 's')} (optional: fade-in time after delay, 0=instant, 0.5-2s=gradual)
+- sync: ${enumStr(lfoSyncModeEnum)}. free=continuous (default), retrigger=restarts on note, tempo=tempo-synced (requires timing.bpm)
+- tempoMultiplier: ${range(b.layerLfo.tempoMultiplier)} (optional: only when sync='tempo'). Formula: frequency = (bpm/60) / (4 × tempoMultiplier). Typical: 1=1 bar (4 beats), 0.5=half bar, 0.25=quarter note, 0.0625=1/16th note, 2-4=multiple bars
+
 GLOBAL PROCESSING:
 - envelope: Master ADSR (always applied, controls overall amplitude)
 - filter: ${enumStr(globalFilterTypeEnum)}. Same ranges as layer filter
