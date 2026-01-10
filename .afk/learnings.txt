@@ -115,3 +115,15 @@
 - releaseVoice function already stops LFO sources - no additional cleanup needed
 - Layer LFOs are per-voice (each MIDI note gets its own LFO instances), unlike static synth where LFOs are global to the entire synthesis
 - outputNode handling is tracked but rarely used (only pan target returns a new output node) - in realtime synth, layerOutput is already connected to layerGain before LFO processing
+
+## Story: add-per-layer-pan-support
+
+- Helper function `createLayerPanner` follows the pattern of other helper functions in synthCore.ts (createFilter, createSaturation)
+- Function returns `StereoPannerNode | null` - null when pan is undefined, StereoPannerNode when pan is defined
+- Pan value is clamped to BOUNDS.layer.pan range (-1 to 1) using Math.max/min
+- Panner is inserted into signal chain after saturation, before layer gain (matches acceptance criteria)
+- In static synth: panner is inserted between saturation and layerGain, updating the `chain` variable
+- In realtime synth: panner is inserted between saturation and layerGain, updating the `layerOutput` variable
+- Both synthesizers check `layer.pan !== undefined` before creating panner (optional field handling)
+- Pan field already exists in layer schema (soundConfig.ts line 292) - no schema changes needed
+- Pattern: create helper function in synthCore.ts, import in both synthesizers, insert into signal chain at correct position

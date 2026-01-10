@@ -52,7 +52,7 @@
         "Run bun test to verify panning works"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },
