@@ -1281,6 +1281,21 @@ export function createLayerLFO(
       return { sources, outputNode: null };
     }
 
+    case 'filterQ': {
+      // Modulate layerFilterNode.Q with depth * baseQ scaling
+      // Creates dynamic resonance modulation (wah-like effect)
+      if (layerFilterNode) {
+        const baseQ = layerFilterNode.Q.value;
+        const filterQGain = ctx.createGain();
+        // Scale modulation by base Q value and depth
+        // This ensures modulation is proportional to the filter's current resonance
+        filterQGain.gain.value = safe(baseQ * safeDepth, 1);
+        lfoGain.connect(filterQGain);
+        filterQGain.connect(layerFilterNode.Q);
+      }
+      return { sources, outputNode: null };
+    }
+
     default:
       // Other targets will be implemented in later stories
       return { sources, outputNode: null };
