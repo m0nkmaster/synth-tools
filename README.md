@@ -1,6 +1,6 @@
 # Synth Tools
 
-Browser-based synthesizer and sample pack toolkit. Create sounds with AI, build drum kits, and export to OP-Z—all client-side.
+Browser-based synthesizer and sample pack toolkit. Create sounds with AI, build drum kits, and export to OP-Z. Audio processing runs client-side; AI features use a local API server.
 
 ## Features
 
@@ -10,7 +10,7 @@ Full-featured Web Audio synth with AI-powered sound design.
 - **Per-layer processing**: Filters, saturation, envelopes
 - **Modulation**: LFO targeting pitch, filter, amplitude, pan
 - **Effects chain**: Reverb, delay, distortion, compressor, gate
-- **AI generation**: Describe any sound, get a playable patch (OpenAI/Gemini)
+- **AI generation**: Describe any sound, get a playable patch (OpenAI/Gemini/Claude)
 - **MIDI input**: Play live with any connected controller
 - **JSON editor**: Full control over synthesis parameters
 - **Export**: Download as WAV
@@ -20,7 +20,7 @@ Generate complete 24-sound drum kits from text prompts.
 - Describe your kit style ("vintage 808", "industrial", "lo-fi jazz")
 - AI plans and synthesizes all 24 sounds
 - Exports as ready-to-use OP-Z drum pack
-- Supports OpenAI and Google Gemini
+- Supports OpenAI, Google Gemini, and Anthropic Claude
 
 ### 🥁 Drum Kit Creator
 Build OP-Z drum packs from your own samples.
@@ -48,21 +48,41 @@ Direct OP-Z file management (Chromium browsers only).
 
 ```bash
 bun install
-bun dev
+bun run dev:all    # Starts frontend + API server
 ```
 
 Open http://localhost:5173
 
 ## AI Setup
 
-For AI-powered features, add API keys to `.env`:
+AI features require a backend server to keep API keys secure. Create a `.env` file with your provider keys:
 
-```
-VITE_OPENAI_KEY=sk-...
-VITE_GEMINI_KEY=...
+```bash
+# At least one provider required
+OPENAI_API_KEY=sk-...
+GEMINI_API_KEY=...
+ANTHROPIC_API_KEY=sk-ant-...
+
+# Optional: override default models
+OPENAI_MODEL=gpt-4.1-mini
+GEMINI_MODEL=gemini-2.0-flash
+ANTHROPIC_MODEL=claude-sonnet-4-20250514
 ```
 
-Then use the Synthesizer or AI Kit Generator to create sounds from text descriptions.
+Then start the full stack:
+
+```bash
+bun run dev:all    # Frontend (5173) + API server (3001)
+```
+
+Or run separately:
+
+```bash
+bun run dev:server  # API server only (port 3001)
+bun dev             # Frontend only (port 5173)
+```
+
+The Synthesizer and AI Kit Generator support OpenAI, Google Gemini, and Anthropic Claude.
 
 ## OP-Z Installation
 
@@ -77,12 +97,14 @@ After exporting a drum pack:
 ## Commands
 
 ```bash
-bun install       # Install dependencies
-bun dev           # Dev server (localhost:5173)
-bun run build     # Production build
-bun test          # Run tests
-bun run lint      # Check linting
-bun run lint:fix  # Auto-fix lint issues
+bun install        # Install dependencies
+bun run dev:all    # Frontend + API server (recommended)
+bun dev            # Frontend only (localhost:5173)
+bun run dev:server # API server only (localhost:3001)
+bun run build      # Production build
+bun test           # Run tests
+bun run lint       # Check linting
+bun run lint:fix   # Auto-fix lint issues
 ```
 
 ## Tech Stack
@@ -92,7 +114,7 @@ bun run lint:fix  # Auto-fix lint issues
 | Runtime | Bun |
 | UI | Vite + React + TypeScript + MUI |
 | Audio | Web Audio API + ffmpeg.wasm |
-| AI | OpenAI GPT / Google Gemini |
+| AI | OpenAI / Google Gemini / Anthropic Claude |
 | Testing | Vitest |
 
 ## Documentation

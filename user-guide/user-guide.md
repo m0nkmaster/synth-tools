@@ -20,14 +20,20 @@ Full-featured Web Audio synthesizer with MIDI support and AI-powered sound desig
 - Real-time waveform visualization
 
 **Layers**
-- Add up to 4 synthesis layers
+- Add up to 8 synthesis layers
 - Each layer can be: Oscillator, Noise, FM, or Karplus-Strong
-- Per-layer filter, saturation, and envelope
+- Per-layer filter, saturation, envelope, and pan
+- Per-layer LFOs (up to 2 per layer)
 
 **Global Controls**
 - Master envelope (ADSR)
 - Global filter with envelope
-- LFO (modulates pitch, filter, amplitude, or pan)
+- Global LFO (modulates pitch, filter, amplitude, or pan)
+
+**Modulation**
+- Global LFO for master-level modulation
+- Per-layer LFOs (up to 2 per layer) targeting gain, filter, pitch, pan, FM index, or filter Q
+- LFO sync modes: free, retrigger, tempo-synced
 
 **Effects**
 - Distortion, Compressor, Gate, Delay, Reverb
@@ -56,12 +62,12 @@ Full-featured Web Audio synthesizer with MIDI support and AI-powered sound desig
 ### AI Generation
 
 1. Enter a text description (e.g., "punchy 808 kick", "ethereal pad", "metallic pluck")
-2. Select provider (OpenAI or Gemini)
+2. Select provider (OpenAI, Gemini, or Anthropic Claude)
 3. Click **Generate**
 4. AI returns a complete SoundConfig
 5. Preview and refine with follow-up prompts
 
-Requires API key in settings.
+Requires API server running with provider API key configured.
 
 ### Export
 
@@ -76,11 +82,13 @@ Generate complete 24-sound drum kits from text descriptions.
 ### Workflow
 
 1. Enter a kit description (e.g., "80s synthwave", "dark techno", "acoustic jazz")
-2. Select AI provider and enter API key
+2. Select AI provider (OpenAI, Gemini, or Anthropic Claude)
 3. Click **Generate Kit**
 4. AI plans 24 sounds optimized for OP-Z constraints
 5. Each sound is synthesized in sequence
 6. Download the complete pack when finished
+
+Requires API server running with provider API key configured.
 
 ### Generation Phases
 
@@ -332,9 +340,9 @@ Each track has 10 slots (01–10).
 ### AI Features
 
 When using Synthesizer AI or AI Kit Generator:
-- Text prompts are sent to OpenAI or Gemini (your choice)
+- Text prompts are sent via local API server to OpenAI, Gemini, or Anthropic (your choice)
 - No audio data is transmitted
-- API keys are stored locally in your browser
+- API keys stored in server environment variables (not in browser)
 
 ### Offline Support
 

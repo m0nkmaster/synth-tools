@@ -1,14 +1,17 @@
 # Per-Layer LFO Support
 
+**Status**: ✅ Implemented
+
 ## Overview
 
-Add independent LFO modulation to each synthesis layer, enabling more expressive and complex sound design. Each layer can have up to 2 LFOs that modulate layer-specific parameters.
+Independent LFO modulation for each synthesis layer, enabling more expressive and complex sound design. Each layer can have up to 2 LFOs that modulate layer-specific parameters.
 
-## Current State
+## Implementation
 
-- **Global LFO only**: Single LFO at `config.lfo` (root level)
-- **Global targets**: `pitch` (all oscillators), `filter` (global filter), `amplitude`, `pan`
-- **No per-layer modulation**: All layers share the same global LFO
+- **Per-layer LFOs**: Each layer has optional `lfos` array (max 2)
+- **6 targets**: `gain`, `filter`, `pitch`, `pan`, `fmIndex`, `filterQ`
+- **3 sync modes**: `free`, `retrigger`, `tempo`
+- **Global LFO preserved**: Still available at root level for backwards compatibility
 
 ## Requirements
 
@@ -303,37 +306,17 @@ PER-LAYER LFOs:
 
 ---
 
-## Implementation Phases
+## Implementation Status
 
-### Phase 1: Core Schema & Audio (Iteration 1 targets)
+All phases complete:
 
-1. Add enums, BOUNDS, schemas to `soundConfig.ts`
-2. Add derived types
-3. Create `createLayerLFO()` in `synthCore.ts` for `gain`, `filter`, `pitch`
-4. Integrate into `synthesizer.ts`
-5. Integrate into `realtimeSynth.ts`
-6. Update AI prompts
-
-### Phase 2: Additional Targets (Iteration 2)
-
-1. Add per-layer pan support
-2. Implement `pan` target
-3. Implement `fmIndex` target (requires exposing FM modulation gain)
-4. Implement `filterQ` target
-
-### Phase 3: UI
-
-1. Create `LayerLFOEditor` component
-2. Add collapsible LFO section to layer panels
-3. Add BPM control to timing section
-4. Add conditional target filtering
-
-### Phase 4: Polish
-
-1. Add unit tests for layer LFO creation
-2. Add schema validation tests
-3. Update example presets with layer LFOs
-4. Update documentation
+- ✅ Core schema in `soundConfig.ts`
+- ✅ `createLayerLFO()` in `synthCore.ts`
+- ✅ All 6 targets implemented (gain, filter, pitch, pan, fmIndex, filterQ)
+- ✅ Integrated into `synthesizer.ts` and `realtimeSynth.ts`
+- ✅ AI prompts updated
+- ✅ `LayerLFOEditor` component
+- ✅ Unit tests in `layerLfo.test.ts`
 
 ---
 

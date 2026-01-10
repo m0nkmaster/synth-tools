@@ -47,17 +47,19 @@ bun test
 1. Create `docs/features/<name>.md`
 2. Implement minimal code
 3. Add tests if core logic
-4. Update `docs/ARCHITECTURE.md` if needed
+4. Update `developer-docs/architecture.md` if needed
 
 ## Commands
 
 ```bash
-bun install       # Install
-bun dev           # Dev server
-bun run build     # Build
-bun test          # Tests
-bun run lint      # Check lint
-bun run lint:fix  # Fix lint
+bun install        # Install
+bun run dev:all    # Frontend + API server (recommended)
+bun dev            # Frontend only
+bun run dev:server # API server only
+bun run build      # Build
+bun test           # Tests
+bun run lint       # Check lint
+bun run lint:fix   # Fix lint
 ```
 
 ## Structure
