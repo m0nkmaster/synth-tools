@@ -82,9 +82,11 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
     }
 
     // Create panner if layer.pan is defined (after saturation, before layer gain)
+    let layerPanner: StereoPannerNode | null = null;
     if (layer.pan !== undefined) {
       const panner = createLayerPanner(ctx, layer.pan);
       if (panner) {
+        layerPanner = panner;
         chain.connect(panner);
         chain = panner;
       }
@@ -109,14 +111,21 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
           layerFilter,
           result.sources,
           0,
-          config.timing.bpm
+          config.timing.bpm,
+          layerPanner
         );
         // Track LFO sources for cleanup
         allSources.push(...lfoResult.sources);
         // Handle outputNode if it changes signal routing (most targets return null)
         if (lfoResult.outputNode) {
-          // If LFO returns a new output node, update chain
-          chain = lfoResult.outputNode;
+          // If LFO returns a new output node (e.g., pan target creates panner), update chain
+          // Only reconnect if it's a different node than what's already in the chain
+          if (lfoResult.outputNode !== chain) {
+            layerGain.disconnect();
+            lfoResult.outputNode.connect(layerGain);
+            chain = lfoResult.outputNode;
+            layerPanner = lfoResult.outputNode instanceof StereoPannerNode ? lfoResult.outputNode : layerPanner;
+          }
         }
       }
     }

@@ -1118,7 +1118,8 @@ export function createLayerLFO(
   layerFilterNode: BiquadFilterNode | null,
   oscillatorSources: AudioScheduledSourceNode[],
   startTime: number,
-  bpm?: number
+  bpm?: number,
+  layerPanner: StereoPannerNode | null = null
 ): { sources: AudioScheduledSourceNode[]; outputNode: AudioNode | null } {
   const sources: AudioScheduledSourceNode[] = [];
   const delay = Math.max(BOUNDS.layerLfo.delay.min, Math.min(BOUNDS.layerLfo.delay.max, safe(lfo.delay, 0)));
@@ -1238,6 +1239,28 @@ export function createLayerLFO(
         }
       }
       return { sources, outputNode: null };
+    }
+
+    case 'pan': {
+      // Modulate layerPanner.pan with depth * 1.0 scaling
+      // Creates auto-pan effect
+      let panner = layerPanner;
+      
+      // Create panner if pan target is used but layer.pan not set
+      if (!panner) {
+        panner = ctx.createStereoPanner();
+        panner.pan.value = 0; // Start at centre
+      }
+      
+      // Modulate pan with depth scaling (depth * 1.0 = full pan range)
+      const panGain = ctx.createGain();
+      panGain.gain.value = safeDepth * 1.0;
+      lfoGain.connect(panGain);
+      panGain.connect(panner.pan);
+      
+      // Return panner as outputNode (replaces layer output)
+      // If panner already exists, synthesizer will handle routing appropriately
+      return { sources, outputNode: panner };
     }
 
     default:

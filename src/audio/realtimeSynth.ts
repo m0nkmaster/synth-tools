@@ -230,9 +230,11 @@ export class RealtimeSynth {
       }
 
       // Create panner if layer.pan is defined (after saturation, before layer gain)
+      let layerPanner: StereoPannerNode | null = null;
       if (layer.pan !== undefined) {
         const panner = createLayerPanner(ctx, layer.pan);
         if (panner) {
+          layerPanner = panner;
           layerOutput.connect(panner);
           layerOutput = panner;
         }
@@ -262,16 +264,21 @@ export class RealtimeSynth {
             layerFilter,
             result.sources,
             startTime,
-            this.config.timing.bpm
+            this.config.timing.bpm,
+            layerPanner
           );
           // Track LFO sources for cleanup
           lfoSources.push(...lfoResult.sources);
           // Handle outputNode if it changes signal routing (most targets return null)
           if (lfoResult.outputNode) {
-            // If LFO returns a new output node, update layerOutput
-            // Note: This is rare (only pan target), and we've already connected layerOutput to layerGain
-            // In practice, pan LFO would need to be handled differently, but for now we track it
-            layerOutput = lfoResult.outputNode;
+            // If LFO returns a new output node (e.g., pan target creates panner), update layerOutput
+            // Only reconnect if it's a different node than what's already in the chain
+            if (lfoResult.outputNode !== layerOutput) {
+              layerGain.disconnect();
+              lfoResult.outputNode.connect(layerGain);
+              layerOutput = lfoResult.outputNode;
+              layerPanner = lfoResult.outputNode instanceof StereoPannerNode ? lfoResult.outputNode : layerPanner;
+            }
           }
         }
       }
