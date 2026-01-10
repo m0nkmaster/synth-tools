@@ -1110,9 +1110,10 @@ export function createLayerLFO(
   const safeDepth = Math.max(BOUNDS.layerLfo.depth.min, Math.min(BOUNDS.layerLfo.depth.max, safe(lfo.depth, 0.5)));
   
   // Calculate frequency based on sync mode
-  // For now, handle free/retrigger (same as free), tempo sync will be added in later story
+  const syncMode = lfo.sync ?? 'free'; // Default to 'free' if not specified
   let safeFreq: number;
-  if (lfo.sync === 'tempo') {
+  
+  if (syncMode === 'tempo') {
     // Tempo sync: frequency = (bpm/60) / (4 * tempoMultiplier)
     // Fall back to 120 BPM if not provided
     const effectiveBpm = bpm ?? 120;
@@ -1120,6 +1121,9 @@ export function createLayerLFO(
     safeFreq = (effectiveBpm / 60) / (4 * tempoMult);
   } else {
     // Free or retrigger: use frequency directly
+    // Both modes start at phase 0 (oscillators naturally start at phase 0)
+    // Free: natural phase (phase 0 at startTime)
+    // Retrigger: same as free (phase 0 at startTime)
     safeFreq = Math.max(BOUNDS.layerLfo.frequency.min, Math.min(BOUNDS.layerLfo.frequency.max, safe(lfo.frequency, 1)));
   }
 
