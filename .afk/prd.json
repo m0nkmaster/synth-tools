@@ -69,7 +69,7 @@
         "Run bun test to verify pan LFO modulation works"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/prd.json",
       "notes": ""
     },

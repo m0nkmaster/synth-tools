@@ -127,3 +127,15 @@
 - Both synthesizers check `layer.pan !== undefined` before creating panner (optional field handling)
 - Pan field already exists in layer schema (soundConfig.ts line 292) - no schema changes needed
 - Pattern: create helper function in synthCore.ts, import in both synthesizers, insert into signal chain at correct position
+
+## Story: implement-layer-lfo-pan-target
+
+- Pan target requires adding `layerPanner` parameter to `createLayerLFO` function signature (optional, defaults to null)
+- Pan target creates panner if it doesn't exist (when pan target is used but layer.pan not set), otherwise uses existing panner
+- Pan modulation uses depth * 1.0 scaling (full pan range modulation) - creates auto-pan effect
+- Pan target returns panner as outputNode (replaces layer output) - this is the only target that changes signal routing
+- In static synth: track panner separately (`let layerPanner: StereoPannerNode | null = null`) and pass to createLayerLFO
+- In realtime synth: same pattern - track panner separately and pass to createLayerLFO
+- Both synthesizers check if returned outputNode is different from current chain/layerOutput before reconnecting (prevents unnecessary disconnects)
+- When panner already exists and pan target is used, modulate existing panner and return it (synthesizer handles routing check)
+- Pattern: add optional parameter to createLayerLFO, create panner if needed, modulate pan parameter, return panner as outputNode
