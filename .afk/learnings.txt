@@ -237,3 +237,14 @@
 - Test pattern: create baseConfig with minimal required fields, add layer LFO configs, call validateSoundConfig, check result.valid and error messages
 - Error message checks use `.some()` with path and message matching (e.g., `e.path.includes('lfos') && e.message.toLowerCase().includes('filter')`)
 - Existing example configs (like 808-kick.json) can be used as test fixtures to verify backwards compatibility
+
+## Story: update-example-presets-with-layer-lfos
+
+- Example presets are JSON files in examples/ directory, loaded dynamically via `import.meta.glob('../../examples/*.json')` in SynthesizerUI.tsx
+- Examples are validated during build process - invalid JSON or schema violations cause build to fail
+- Example presets should demonstrate real-world use cases with descriptive metadata (name, category, description, tags)
+- Layer LFO examples should showcase different targets (gain=tremolo, filter=wah, pitch=vibrato, pan=stereo movement) and sync modes (free, retrigger, tempo)
+- Tempo-synced LFO examples require timing.bpm field to be set (e.g., 120 BPM)
+- Multi-LFO examples demonstrate using maximum 2 LFOs per layer with different targets and sync modes
+- Examples follow existing preset structure: synthesis.layers[], envelope, filter, effects, timing, dynamics, metadata
+- Build process automatically includes new example files in dist/assets/ - no manual configuration needed
