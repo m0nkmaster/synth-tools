@@ -8,6 +8,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Collapse, Container, Paper, Stack, useMediaQuery } from '@mui/material';
 import { JSONEditor } from '../components/JSONEditor';
 import { ValidationDisplay } from '../components/ValidationDisplay';
+import { LayerLFOEditor } from '../components/LayerLFOEditor';
 import { useDefaultPreset } from '../hooks/useDefaultPreset';
 import { synthesizeSound } from '../audio/synthesizer';
 import { BOUNDS, waveformEnum, globalFilterTypeEnum, filterTypeEnum, noiseTypeEnum, saturationTypeEnum, lfoWaveformEnum, lfoTargetEnum, distortionTypeEnum } from '../types/soundConfig';
@@ -15,7 +16,7 @@ import { validateSoundConfigJSON, type ValidationResult } from '../utils/validat
 import { generateSoundConfig, type AIProvider } from '../services/ai';
 import { useThemeMode } from '../context/ThemeContext';
 import { TE_COLORS } from '../theme';
-import type { SoundConfig } from '../types/soundConfig';
+import type { SoundConfig, LayerLFOConfig } from '../types/soundConfig';
 import { useMidi, midiNoteToName, type MidiNote } from '../hooks/useMidi';
 import { RealtimeSynth } from '../audio/realtimeSynth';
 import { useStepSequencer, MIDI_NOTES } from '../hooks/useStepSequencer';
@@ -560,6 +561,7 @@ interface LayerPanelProps {
 }
 
 function LayerPanel({ layer, index, selected, onSelect, onUpdate, onRemove, canRemove, allLayers, isMobile = false, isTablet = false, knobSize = 'small', btnSize = 'small', toggleSize = 'small', TE }: LayerPanelProps) {
+  const [showLfos, setShowLfos] = useState(false);
   const LAYER_CFG: Record<string, { icon: string; color: string; label: string }> = {
     oscillator: { icon: '◐', color: TE.orange, label: 'OSC' },
     noise: { icon: '▒', color: TE.pink, label: 'NSE' },
@@ -569,6 +571,31 @@ function LayerPanel({ layer, index, selected, onSelect, onUpdate, onRemove, canR
   const cfg = LAYER_CFG[layer.type] || LAYER_CFG.oscillator;
   const updateOsc = (patch: Partial<NonNullable<LayerType['oscillator']>>) => {
     onUpdate({ ...layer, oscillator: { ...layer.oscillator!, ...patch } });
+  };
+  
+  const lfos = layer.lfos || [];
+  const canAddLfo = lfos.length < 2;
+  
+  const addLfo = () => {
+    const newLfo: LayerLFOConfig = {
+      waveform: 'sine',
+      frequency: 1,
+      depth: 0.5,
+      target: 'gain',
+      sync: 'free',
+    };
+    onUpdate({ ...layer, lfos: [...lfos, newLfo] });
+  };
+  
+  const updateLfo = (lfoIndex: number, updatedLfo: LayerLFOConfig) => {
+    const newLfos = [...lfos];
+    newLfos[lfoIndex] = updatedLfo;
+    onUpdate({ ...layer, lfos: newLfos });
+  };
+  
+  const removeLfo = (lfoIndex: number) => {
+    const newLfos = lfos.filter((_, i) => i !== lfoIndex);
+    onUpdate({ ...layer, lfos: newLfos.length > 0 ? newLfos : undefined });
   };
 
   return (
@@ -905,6 +932,84 @@ function LayerPanel({ layer, index, selected, onSelect, onUpdate, onRemove, canR
               </Module>
             </div>
           )}
+
+          {/* LFOs Section - Collapsible */}
+          <div style={{ marginTop: isMobile ? 12 : 8 }}>
+            <div
+              onClick={() => setShowLfos(!showLfos)}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                cursor: 'pointer',
+                userSelect: 'none',
+                padding: isMobile ? '8px 12px' : '6px 10px',
+                background: TE.surface,
+                borderRadius: 4,
+                border: `1px solid ${TE.border}`,
+                marginBottom: showLfos ? (isMobile ? 10 : 6) : 0,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 6 }}>
+                <span style={{ fontSize: isMobile ? 11 : 8, color: TE.grey, fontWeight: 700, letterSpacing: 1 }}>LFOS</span>
+                {lfos.length > 0 && (
+                  <span style={{
+                    fontSize: isMobile ? 9 : 7,
+                    fontWeight: 700,
+                    color: TE.orange,
+                    background: `${TE.orange}20`,
+                    padding: '2px 6px',
+                    borderRadius: 2,
+                  }}>
+                    {lfos.length}
+                  </span>
+                )}
+              </div>
+              <span style={{
+                fontSize: isMobile ? 12 : 10,
+                color: TE.grey,
+                transition: 'transform 0.2s ease',
+                transform: showLfos ? 'rotate(180deg)' : 'rotate(0deg)',
+                opacity: 0.6,
+              }}>▾</span>
+            </div>
+            <Collapse in={showLfos}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? 10 : 6 }}>
+                {lfos.map((lfo, lfoIndex) => (
+                  <LayerLFOEditor
+                    key={lfoIndex}
+                    lfo={lfo}
+                    layer={layer}
+                    onUpdate={(updatedLfo) => updateLfo(lfoIndex, updatedLfo)}
+                    onRemove={() => removeLfo(lfoIndex)}
+                    isMobile={isMobile}
+                    knobSize={knobSize}
+                    btnSize={btnSize}
+                    TE={TE}
+                  />
+                ))}
+                <button
+                  onClick={addLfo}
+                  disabled={!canAddLfo}
+                  style={{
+                    width: '100%',
+                    padding: isMobile ? '10px' : '8px',
+                    border: `1px solid ${canAddLfo ? TE.orange : TE.border}`,
+                    borderRadius: 4,
+                    background: canAddLfo ? `${TE.orange}10` : TE.surface,
+                    color: canAddLfo ? TE.orange : TE.grey,
+                    fontSize: isMobile ? 10 : 8,
+                    fontWeight: 700,
+                    cursor: canAddLfo ? 'pointer' : 'not-allowed',
+                    opacity: canAddLfo ? 1 : 0.5,
+                    touchAction: 'manipulation',
+                  }}
+                >
+                  + Add LFO
+                </button>
+              </div>
+            </Collapse>
+          </div>
         </div>
       )}
     </div>
