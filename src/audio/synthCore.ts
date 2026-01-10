@@ -1189,6 +1189,20 @@ export function createLayerLFO(
       return { sources, outputNode: null };
     }
 
+    case 'filter': {
+      // Modulate layerFilterNode.frequency with depth * baseFreq scaling
+      // Creates wah/auto-wah effect
+      if (layerFilterNode) {
+        const filterGain = ctx.createGain();
+        // Scale modulation by base frequency and depth
+        // This ensures modulation is proportional to the filter's current frequency
+        filterGain.gain.value = safe(layerFilterNode.frequency.value * safeDepth, 1000);
+        lfoGain.connect(filterGain);
+        filterGain.connect(layerFilterNode.frequency);
+      }
+      return { sources, outputNode: null };
+    }
+
     default:
       // Other targets will be implemented in later stories
       return { sources, outputNode: null };
