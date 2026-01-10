@@ -51,3 +51,15 @@
 - Type exports follow the pattern: `export type TypeName = z.infer<typeof schemaName>`
 - Types should be placed logically near related types (LayerLFOConfig placed after LFOConfig since they're related)
 - No additional tests needed - TypeScript compilation verifies the type export is correct
+
+## Story: create-layer-lfo-function-gain-target
+
+- Layer LFO functions follow similar pattern to global LFO (createLFO) but operate on layer-specific nodes
+- Function signature: `createLayerLFO(ctx, lfo, layerGainNode, layerFilterNode, oscillatorSources, startTime, bpm?)`
+- Returns `{ sources: AudioScheduledSourceNode[]; outputNode: AudioNode | null }` - same pattern as createLFO
+- For gain target: connect scaled LFO to layerGainNode.gain AudioParam (adds modulation to existing gain value)
+- LFO gain envelope (delay/fade) is created separately and connected before routing to target
+- Random LFO waveform uses BufferSource with loop=true, regular waveforms use OscillatorNode
+- Sync modes: free/retrigger use frequency directly, tempo sync calculates from BPM (implemented structure, full sync handling in later story)
+- Import LayerLFOConfig type from soundConfig.ts: `import type { LayerLFOConfig } from '../types/soundConfig'`
+- Function placed after createLFO function in synthCore.ts (around line 1089+) for logical grouping
