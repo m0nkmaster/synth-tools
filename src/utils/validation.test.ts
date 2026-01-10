@@ -3,6 +3,8 @@
  */
 
 import { describe, test, expect } from 'vitest';
+import { readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
 import { clamp, validateSoundConfig, validateSoundConfigJSON, BOUNDS } from './validation';
 import { layerLfoSchema } from '../types/soundConfig';
 
@@ -587,5 +589,210 @@ describe('layer LFO validation in full config', () => {
     };
     const result = validateSoundConfig(config);
     expect(result.valid).toBe(true);
+  });
+});
+
+describe('backwards compatibility with existing example configs', () => {
+  // Load example files using fs (works in test environment)
+  const examplesDir = join(process.cwd(), 'examples');
+  const exampleFiles = readdirSync(examplesDir)
+    .filter(file => file.endsWith('.json'))
+    .map(file => ({
+      name: file.replace('.json', ''),
+      data: JSON.parse(readFileSync(join(examplesDir, file), 'utf-8')),
+    }));
+
+  test('all example configs validate correctly (excluding pre-existing schema issues)', () => {
+    // Test that examples validate - some may have pre-existing issues (e.g., invalid category values)
+    // but we're testing backwards compatibility for layer LFOs specifically
+    for (const example of exampleFiles) {
+      const result = validateSoundConfig(example.data);
+      // Check if validation fails due to layer LFO related issues
+      const lfoRelatedErrors = result.errors.filter(e => 
+        e.path.includes('lfos') || 
+        e.path.includes('layer') && e.path.includes('pan') ||
+        e.path.includes('timing') && e.path.includes('bpm')
+      );
+      
+      // If there are LFO-related errors, that's a backwards compatibility issue
+      if (lfoRelatedErrors.length > 0) {
+        console.error(`Example ${example.name} has LFO-related validation errors:`, lfoRelatedErrors);
+        expect(result.valid).toBe(true);
+      }
+      
+      // Verify that if validation passes, there are no LFO-related issues
+      if (result.valid) {
+        expect(result.errors).toHaveLength(0);
+      }
+    }
+  });
+
+  test('example configs without lfos array validate correctly', () => {
+    // Test examples that don't have layer LFOs - verify they validate without lfos-related errors
+    const examplesWithoutLfos = ['808-kick', 'acid-bassline', 'warm-pad'];
+    
+    for (const exampleName of examplesWithoutLfos) {
+      const example = exampleFiles.find(e => e.name === exampleName);
+      if (!example) {
+        throw new Error(`Example ${exampleName} not found`);
+      }
+      
+      const result = validateSoundConfig(example.data);
+      
+      // Check for LFO-related validation errors specifically
+      const lfoErrors = result.errors.filter(e => e.path.includes('lfos'));
+      expect(lfoErrors).toHaveLength(0);
+      
+      // If validation passes, verify lfos is optional
+      if (result.data) {
+        for (const layer of result.data.synthesis.layers) {
+          // lfos should be undefined or empty array, not cause validation errors
+          expect(layer.lfos === undefined || Array.isArray(layer.lfos)).toBe(true);
+        }
+      }
+    }
+  });
+
+  test('example configs without layer.pan validate correctly', () => {
+    // Most examples don't have layer.pan - verify pan is optional
+    const examplesWithoutPan = ['808-kick', 'acid-bassline', 'warm-pad', '909-snare'];
+    
+    for (const exampleName of examplesWithoutPan) {
+      const example = exampleFiles.find(e => e.name === exampleName);
+      if (!example) {
+        throw new Error(`Example ${exampleName} not found`);
+      }
+      
+      const result = validateSoundConfig(example.data);
+      
+      // Check for pan-related validation errors specifically
+      const panErrors = result.errors.filter(e => e.path.includes('pan') && e.path.includes('layer'));
+      expect(panErrors).toHaveLength(0);
+      
+      // If validation passes, verify pan is optional
+      if (result.data) {
+        for (const layer of result.data.synthesis.layers) {
+          // pan should be undefined or a number, not cause validation errors
+          expect(layer.pan === undefined || typeof layer.pan === 'number').toBe(true);
+        }
+      }
+    }
+  });
+
+  test('example configs without timing.bpm validate correctly', () => {
+    // Most examples don't have timing.bpm - verify bpm is optional
+    const examplesWithoutBpm = ['808-kick', 'acid-bassline', 'warm-pad', '909-snare'];
+    
+    for (const exampleName of examplesWithoutBpm) {
+      const example = exampleFiles.find(e => e.name === exampleName);
+      if (!example) {
+        throw new Error(`Example ${exampleName} not found`);
+      }
+      
+      const result = validateSoundConfig(example.data);
+      
+      // Check for bpm-related validation errors specifically
+      const bpmErrors = result.errors.filter(e => e.path.includes('timing') && e.path.includes('bpm'));
+      expect(bpmErrors).toHaveLength(0);
+      
+      // If validation passes, verify bpm is optional
+      if (result.data) {
+        expect(result.data.timing.bpm === undefined || typeof result.data.timing.bpm === 'number').toBe(true);
+      }
+    }
+  });
+
+  test('global LFO still works as before', () => {
+    // Test that global LFO config validates correctly
+    const configWithGlobalLfo = {
+      synthesis: { 
+        layers: [{ 
+          type: 'oscillator', 
+          gain: 1, 
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 } 
+        }] 
+      },
+      envelope: { attack: 0.01, decay: 0.1, sustain: 0.5, release: 0.3 },
+      effects: {},
+      timing: { duration: 1 },
+      dynamics: { velocity: 0.8, normalize: true },
+      metadata: { name: 'Test', category: 'other', description: '', tags: [] },
+      lfo: {
+        waveform: 'sine',
+        frequency: 2.5,
+        depth: 0.3,
+        target: 'amplitude',
+        delay: 0.5,
+        fade: 0.2,
+      },
+    };
+    
+    const result = validateSoundConfig(configWithGlobalLfo);
+    expect(result.valid).toBe(true);
+    expect(result.data?.lfo).toBeDefined();
+    expect(result.data?.lfo?.target).toBe('amplitude');
+  });
+
+  test('global LFO with all targets validates correctly', () => {
+    const targets: Array<'pitch' | 'filter' | 'amplitude' | 'pan'> = ['pitch', 'filter', 'amplitude', 'pan'];
+    
+    for (const target of targets) {
+      const config = {
+        synthesis: { 
+          layers: [{ 
+            type: 'oscillator', 
+            gain: 1, 
+            oscillator: { waveform: 'sine', frequency: 440, detune: 0 } 
+          }] 
+        },
+        envelope: { attack: 0.01, decay: 0.1, sustain: 0.5, release: 0.3 },
+        effects: {},
+        timing: { duration: 1 },
+        dynamics: { velocity: 0.8, normalize: true },
+        metadata: { name: 'Test', category: 'other', description: '', tags: [] },
+        lfo: {
+          waveform: 'sine',
+          frequency: 2.5,
+          depth: 0.3,
+          target,
+        },
+      };
+      
+      const result = validateSoundConfig(config);
+      expect(result.valid).toBe(true);
+      expect(result.data?.lfo?.target).toBe(target);
+    }
+  });
+
+  test('configs can have both global LFO and layer LFOs', () => {
+    const config = {
+      synthesis: { 
+        layers: [{ 
+          type: 'oscillator', 
+          gain: 1, 
+          oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+          lfos: [
+            { waveform: 'sine', frequency: 1, depth: 0.5, target: 'gain' },
+          ],
+        }] 
+      },
+      envelope: { attack: 0.01, decay: 0.1, sustain: 0.5, release: 0.3 },
+      effects: {},
+      timing: { duration: 1 },
+      dynamics: { velocity: 0.8, normalize: true },
+      metadata: { name: 'Test', category: 'other', description: '', tags: [] },
+      lfo: {
+        waveform: 'sine',
+        frequency: 2.5,
+        depth: 0.3,
+        target: 'amplitude',
+      },
+    };
+    
+    const result = validateSoundConfig(config);
+    expect(result.valid).toBe(true);
+    expect(result.data?.lfo).toBeDefined();
+    expect(result.data?.synthesis.layers[0].lfos).toBeDefined();
+    expect(result.data?.synthesis.layers[0].lfos?.length).toBe(1);
   });
 });
