@@ -6,6 +6,7 @@ import {
   createSaturation,
   createEffectsChain,
   createLFO,
+  createLayerLFO,
   applyPitchEnvelope,
   isFMLayerResult,
   type FMLayerResult,
@@ -66,8 +67,9 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
       }
     }
 
+    let layerFilter: BiquadFilterNode | null = null;
     if (layer.filter) {
-      const layerFilter = createLayerFilter(ctx, layer.filter, config);
+      layerFilter = createLayerFilter(ctx, layer.filter, config);
       chain.connect(layerFilter);
       chain = layerFilter;
     }
@@ -86,6 +88,28 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
     }
 
     chain.connect(layerGain);
+    
+    // Process layer LFOs if present
+    if (layer.lfos && layer.lfos.length > 0) {
+      for (const lfo of layer.lfos) {
+        const lfoResult = createLayerLFO(
+          ctx,
+          lfo,
+          layerGain,
+          layerFilter,
+          result.sources,
+          0,
+          config.timing.bpm
+        );
+        // Track LFO sources for cleanup
+        allSources.push(...lfoResult.sources);
+        // Handle outputNode if it changes signal routing (most targets return null)
+        if (lfoResult.outputNode) {
+          // If LFO returns a new output node, update chain
+          chain = lfoResult.outputNode;
+        }
+      }
+    }
     
     layerResults.push({ layerIndex: i, result, layer, chain, layerGain });
     allSources.push(...result.sources);

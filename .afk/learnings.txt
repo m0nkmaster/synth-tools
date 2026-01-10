@@ -80,3 +80,13 @@
 - Only connect to OscillatorNode instances (check with `instanceof OscillatorNode`) - other AudioScheduledSourceNode types (like BufferSource for random LFO) don't have detune
 - Creates vibrato effect by modulating oscillator pitch
 - Returns `{ sources, outputNode: null }` - pitch modulation doesn't change signal routing
+
+## Story: implement-lfo-sync-modes
+
+- Sync mode handling: default to 'free' if not specified using `lfo.sync ?? 'free'` for defensive programming
+- Free mode: LFO starts at startTime with natural phase (oscillators naturally start at phase 0 in Web Audio API)
+- Retrigger mode: Same as free (phase 0 at startTime) - oscillators always start at phase 0 when `.start()` is called
+- Tempo sync: Calculate frequency using formula `(bpm/60) / (4 * tempoMultiplier)` where bpm defaults to 120 if not provided
+- Tempo sync frequency calculation happens before creating oscillator, so the calculated frequency is used for both OscillatorNode and BufferSource (random waveform)
+- Sync mode is read from `lfo.sync` and defaults to 'free' per schema, but defensive check ensures runtime safety
+- All sync modes start the LFO source at `startTime` - the difference is only in frequency calculation (tempo vs direct frequency)
