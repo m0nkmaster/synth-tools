@@ -122,6 +122,17 @@ export const BOUNDS = {
   },
   timing: {
     duration: { min: 0.1, max: 12 },
+    bpm: { min: 20, max: 300 },
+  },
+  layer: {
+    pan: { min: -1, max: 1 },
+  },
+  layerLfo: {
+    frequency: { min: 0.01, max: 20 },
+    depth: { min: 0, max: 1 },
+    delay: { min: 0, max: 10 },
+    fade: { min: 0, max: 10 },
+    tempoMultiplier: { min: 0.0625, max: 16 },
   },
   dynamics: {
     velocity: { min: 0, max: 1 },

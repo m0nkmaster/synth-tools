@@ -1,0 +1,7 @@
+## Story: add-layer-lfo-enums
+
+- Enums in soundConfig.ts are defined using `z.enum()` from Zod and exported directly with `export const`
+- Enums are placed in the "Enums" section at the top of the file (around line 9-22)
+- All enums follow the pattern: `export const enumName = z.enum(['value1', 'value2', ...])`
+- Tests pass without any changes needed - the enums are purely type definitions
+- The codebase uses strict TypeScript and Zod for validation
