@@ -190,9 +190,9 @@
         "Step 6: Verify audible resonance modulation in output"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Implemented in synthCore.ts:1288-1300. Unit tests in layerLfo.test.ts:300-347, integration test in synthesizer.test.ts:565-582 verify filterQ modulation works in offline synthesis."
     },
     {
       "id": "realtime-synthesis-integration",
