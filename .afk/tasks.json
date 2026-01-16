@@ -384,9 +384,9 @@
         "Step 5: Verify 'Add LFO' button is hidden or disabled after 2 LFOs"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Button at SynthesizerUI.tsx:991-1009 with canAddLfo=lfos.length<2 (line 577). addLfo() at lines 579-588 creates default LFO. Button disabled={!canAddLfo} with opacity 0.5 and cursor:not-allowed when at limit."
     },
     {
       "id": "lfo-delay-parameter",
@@ -400,9 +400,9 @@
         "Step 5: Verify modulation starts after 0.5 second delay"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "LFO delay already implemented: schema (soundConfig.ts:264), audio engine (synthCore.ts:1367-1381 applies delay envelope), UI (LayerLFOEditor.tsx:409-417 delay knob), tests (layerLfo.test.ts:568-660 verify delay behavior)"
     },
     {
       "id": "target-dropdown-context-aware",
