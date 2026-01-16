@@ -4,6 +4,21 @@
   "description": "Tasks synced from configured sources",
   "userStories": [
     {
+      "id": "preset-backward-compatibility",
+      "title": "Existing presets without layer LFOs load without errors",
+      "description": "Existing presets without layer LFOs load without errors",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI",
+        "Step 2: Load a preset that was created before layer LFO feature",
+        "Step 3: Verify preset loads without console errors",
+        "Step 4: Verify all existing parameters are preserved"
+      ],
+      "priority": 1,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Verified via validation.test.ts: lfos field is optional (.optional()), all example configs validate correctly"
+    },
+    {
       "id": "modulation-target-enum",
       "title": "Modulation target enum includes all 6 targets: gain, filter, pitch, pan, fmIndex, filterQ",
       "description": "Modulation target enum includes all 6 targets: gain, filter, pitch, pan, fmIndex, filterQ",
@@ -18,18 +33,18 @@
       "notes": "Verified: layerLfoTargetEnum on line 21 has all 6 targets"
     },
     {
-      "id": "lfo-waveform-types",
-      "title": "LFO waveform types include sine, square, sawtooth, triangle, and random options",
-      "description": "LFO waveform types include sine, square, sawtooth, triangle, and random options",
+      "id": "tempo-multiplier-values",
+      "title": "Tempo multiplier supports musical note values from 1/16 to 16 bars",
+      "description": "Tempo multiplier supports musical note values from 1/16 to 16 bars",
       "acceptanceCriteria": [
         "Step 1: Open src/types/soundConfig.ts",
-        "Step 2: Find waveform enum or type definition for layer LFOs",
-        "Step 3: Verify all 5 waveforms are defined: sine, square, sawtooth, triangle, random"
+        "Step 2: Find tempo multiplier definition",
+        "Step 3: Verify range covers 1/16 note to 16 bars (appropriate numeric range)"
       ],
       "priority": 1,
       "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": "Verified: lfoWaveformEnum on line 19 has all 5 waveforms"
+      "notes": "Verified: BOUNDS.layerLfo.tempoMultiplier min=0.0625 (1/16), max=16 (16 bars)"
     },
     {
       "id": "layer-lfo-schema-definition",
@@ -45,6 +60,20 @@
       "passes": true,
       "source": "json:.afk/tasks.json",
       "notes": "Verified: layerLfoSchema at lines 259-280. Field named 'sync' (not syncMode) but functionally complete."
+    },
+    {
+      "id": "lfo-waveform-types",
+      "title": "LFO waveform types include sine, square, sawtooth, triangle, and random options",
+      "description": "LFO waveform types include sine, square, sawtooth, triangle, and random options",
+      "acceptanceCriteria": [
+        "Step 1: Open src/types/soundConfig.ts",
+        "Step 2: Find waveform enum or type definition for layer LFOs",
+        "Step 3: Verify all 5 waveforms are defined: sine, square, sawtooth, triangle, random"
+      ],
+      "priority": 1,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Verified: lfoWaveformEnum on line 19 has all 5 waveforms"
     },
     {
       "id": "layer-lfo-array-limit",
@@ -89,159 +118,36 @@
       "notes": "Verified: 27 tests pass covering all targets and sync modes"
     },
     {
-      "id": "tempo-multiplier-values",
-      "title": "Tempo multiplier supports musical note values from 1/16 to 16 bars",
-      "description": "Tempo multiplier supports musical note values from 1/16 to 16 bars",
-      "acceptanceCriteria": [
-        "Step 1: Open src/types/soundConfig.ts",
-        "Step 2: Find tempo multiplier definition",
-        "Step 3: Verify range covers 1/16 note to 16 bars (appropriate numeric range)"
-      ],
-      "priority": 1,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Verified: BOUNDS.layerLfo.tempoMultiplier min=0.0625 (1/16), max=16 (16 bars)"
-    },
-    {
-      "id": "preset-backward-compatibility",
-      "title": "Existing presets without layer LFOs load without errors",
-      "description": "Existing presets without layer LFOs load without errors",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI",
-        "Step 2: Load a preset that was created before layer LFO feature",
-        "Step 3: Verify preset loads without console errors",
-        "Step 4: Verify all existing parameters are preserved"
-      ],
-      "priority": 1,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Verified via validation.test.ts: lfos field is optional (.optional()), all example configs validate correctly"
-    },
-    {
-      "id": "preset-lfo-persistence",
-      "title": "Layer LFO configurations save and load correctly in presets",
-      "description": "Layer LFO configurations save and load correctly in presets",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI",
-        "Step 2: Create preset with layer LFOs on multiple layers",
-        "Step 3: Export/save the preset",
-        "Step 4: Reload the page and load the preset",
-        "Step 5: Verify all LFO configurations are restored correctly"
-      ],
-      "priority": 2,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Added 3 LFO persistence tests in presets.test.ts verifying: full LFO round-trip, empty/undefined handling, and all parameter types (waveforms, targets, sync modes)"
-    },
-    {
-      "id": "filter-modulation-offline",
-      "title": "Filter modulation target produces wah-style filter sweeps in offline synthesis",
-      "description": "Filter modulation target produces wah-style filter sweeps in offline synthesis",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add a layer with an oscillator and enable layer filter",
-        "Step 3: Add an LFO with target set to 'filter'",
-        "Step 4: Set depth to 100% and frequency to 2Hz",
-        "Step 5: Render the sound",
-        "Step 6: Verify audible filter cutoff modulation in output"
-      ],
-      "priority": 2,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Implemented in synthCore.ts:1216-1228. Filter target modulates layerFilterNode.frequency for wah/auto-wah effect. Integration test at synthesizer.test.ts:494-515 verifies filter LFO works in offline synthesis."
-    },
-    {
-      "id": "offline-synthesis-integration",
-      "title": "Offline synthesis engine applies all layer LFO modulations correctly",
-      "description": "Offline synthesis engine applies all layer LFO modulations correctly",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI",
-        "Step 2: Create preset with multiple layers, each having 2 LFOs with different targets",
-        "Step 3: Render the sound offline",
-        "Step 4: Verify all modulations are audible in rendered output"
-      ],
-      "priority": 2,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Added 11 integration tests in synthesizer.test.ts verifying all 6 LFO targets work in offline synthesis. Fixed pan LFO routing to insert panner before layerGain in signal chain."
-    },
-    {
-      "id": "tempo-sync-mode",
-      "title": "Tempo sync mode locks LFO to project BPM with tempo multiplier",
-      "description": "Tempo sync mode locks LFO to project BPM with tempo multiplier",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add a layer with an LFO set to 'tempo' sync mode",
-        "Step 3: Set tempo multiplier to 1/4 note",
-        "Step 4: Render at 120 BPM",
-        "Step 5: Verify LFO completes one cycle every quarter note (0.5 seconds)"
-      ],
-      "priority": 2,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Verified: synthCore.ts:1136-1141 calculates freq = (bpm/60) / (4*tempoMult). At 120 BPM with multiplier 0.25 = 2 Hz = 0.5s period. 4 unit tests in layerLfo.test.ts, integration test in synthesizer.test.ts:670-693."
-    },
-    {
-      "id": "pan-modulation-offline",
-      "title": "Pan modulation target creates stereo movement in offline synthesis",
-      "description": "Pan modulation target creates stereo movement in offline synthesis",
+      "id": "pitch-modulation-offline",
+      "title": "Pitch modulation target produces vibrato effect in offline synthesis",
+      "description": "Pitch modulation target produces vibrato effect in offline synthesis",
       "acceptanceCriteria": [
         "Step 1: Open the Synthesizer UI in browser",
         "Step 2: Add a layer with an oscillator",
-        "Step 3: Add an LFO with target set to 'pan'",
-        "Step 4: Set depth to 100% and frequency to 1Hz",
+        "Step 3: Add an LFO with target set to 'pitch'",
+        "Step 4: Set depth to 50% and frequency to 5Hz",
         "Step 5: Render the sound",
-        "Step 6: Verify audible left-right stereo movement in output"
+        "Step 6: Verify audible pitch wobble (vibrato) in output"
       ],
       "priority": 2,
       "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": "Verified: synthCore.ts:1269-1280 creates StereoPanner and modulates pan AudioParam with LFO. synthesizer.ts:120-130 inserts panner in signal chain. Tests confirm: 'should apply layer LFO targeting pan' and 'should handle layer with pan set and LFO targeting pan' pass."
+      "notes": "Verified: synthCore.ts:1230-1247 modulates oscillator detune in cents (depth 1 = 100 cents = 1 semitone). Unit tests in layerLfo.test.ts:115-189 cover pitch target, integration test in synthesizer.test.ts:517-537 verifies offline synthesis."
     },
     {
-      "id": "retrigger-sync-mode",
-      "title": "Retrigger sync mode resets LFO phase on each note-on event",
-      "description": "Retrigger sync mode resets LFO phase on each note-on event",
+      "id": "realtime-synthesis-integration",
+      "title": "Real-time synthesis engine applies all layer LFO modulations correctly",
+      "description": "Real-time synthesis engine applies all layer LFO modulations correctly",
       "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add a layer with an LFO set to 'retrigger' sync mode",
-        "Step 3: Set target to 'gain' with visible depth and slow frequency",
-        "Step 4: Play multiple notes in real-time mode",
-        "Step 5: Verify LFO phase resets to start on each new note"
+        "Step 1: Open the Synthesizer UI",
+        "Step 2: Create preset with layer LFOs configured",
+        "Step 3: Enable real-time playback (MIDI or keyboard)",
+        "Step 4: Play notes and verify LFO modulations are audible in real-time"
       ],
       "priority": 2,
       "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": "Verified: realtimeSynth creates new LFO oscillators per noteOn, oscillators start at phase 0. Test at layerLfo.test.ts:401-424 confirms retrigger uses direct frequency."
-    },
-    {
-      "id": "fm-index-target-fm-layers-only",
-      "title": "FM Index target option only appears for FM layer types",
-      "description": "FM Index target option only appears for FM layer types",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add an Oscillator layer and open LFO section",
-        "Step 3: Verify 'fmIndex' is NOT in target dropdown",
-        "Step 4: Add an FM layer and open LFO section",
-        "Step 5: Verify 'fmIndex' IS available in target dropdown"
-      ],
-      "priority": 2,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Verified: LayerLFOEditor.tsx lines 253-255 conditionally adds fmIndex to availableTargets only when layer.type === 'fm'. Schema validation in soundConfig.ts also enforces this constraint."
-    },
-    {
-      "id": "component-tests-pass",
-      "title": "LayerLFOEditor component tests pass",
-      "description": "LayerLFOEditor component tests pass",
-      "acceptanceCriteria": [
-        "Step 1: Run 'bun test LayerLFOEditor'",
-        "Step 2: Verify all component tests pass"
-      ],
-      "priority": 2,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Verified: 4 tests pass"
+      "notes": "Verified: realtimeSynth.ts uses createLayerLFO (line 15 import, lines 257-285 processing). LFO sources tracked for cleanup (line 272), stopped on release (lines 405-411). Handles all 6 targets via shared synthCore.createLayerLFO function."
     },
     {
       "id": "free-sync-mode",
@@ -258,23 +164,6 @@
       "passes": true,
       "source": "json:.afk/tasks.json",
       "notes": "Implemented persistent LFO storage in RealtimeSynth for 'free' mode. Creates shared LFO oscillators with per-voice modulation routing. Added createPersistentLFOSource() and connectLFOModulationRouting() in synthCore.ts with 8 new tests."
-    },
-    {
-      "id": "pitch-modulation-offline",
-      "title": "Pitch modulation target produces vibrato effect in offline synthesis",
-      "description": "Pitch modulation target produces vibrato effect in offline synthesis",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add a layer with an oscillator",
-        "Step 3: Add an LFO with target set to 'pitch'",
-        "Step 4: Set depth to 50% and frequency to 5Hz",
-        "Step 5: Render the sound",
-        "Step 6: Verify audible pitch wobble (vibrato) in output"
-      ],
-      "priority": 2,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Verified: synthCore.ts:1230-1247 modulates oscillator detune in cents (depth 1 = 100 cents = 1 semitone). Unit tests in layerLfo.test.ts:115-189 cover pitch target, integration test in synthesizer.test.ts:517-537 verifies offline synthesis."
     },
     {
       "id": "fm-index-modulation-offline",
@@ -294,36 +183,51 @@
       "notes": "Verified: synthCore.ts:1271-1286 modulates fmModulationOutput.gain. FM layers return FMLayerResult with modulationOutput which synthesizer.ts passes to createLayerLFO. Unit tests in layerLfo.test.ts:245-297, integration test in synthesizer.test.ts:584-604."
     },
     {
-      "id": "gain-modulation-offline",
-      "title": "Gain modulation target produces audible tremolo effect in offline synthesis",
-      "description": "Gain modulation target produces audible tremolo effect in offline synthesis",
+      "id": "tempo-sync-mode",
+      "title": "Tempo sync mode locks LFO to project BPM with tempo multiplier",
+      "description": "Tempo sync mode locks LFO to project BPM with tempo multiplier",
       "acceptanceCriteria": [
         "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add a layer with an oscillator",
-        "Step 3: Add an LFO with target set to 'gain'",
-        "Step 4: Set depth to 100% and frequency to 5Hz",
-        "Step 5: Render the sound",
-        "Step 6: Verify audible amplitude modulation (tremolo) in output"
+        "Step 2: Add a layer with an LFO set to 'tempo' sync mode",
+        "Step 3: Set tempo multiplier to 1/4 note",
+        "Step 4: Render at 120 BPM",
+        "Step 5: Verify LFO completes one cycle every quarter note (0.5 seconds)"
       ],
       "priority": 2,
       "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": "Code verified: synthCore.ts createLayerLFO() handles gain target (lines 1198-1213), creates modulation gain node, connects to layerGainNode.gain. synthesizer.ts calls createLayerLFO for layer LFOs. Unit tests in layerLfo.test.ts verify connection."
+      "notes": "Verified: synthCore.ts:1136-1141 calculates freq = (bpm/60) / (4*tempoMult). At 120 BPM with multiplier 0.25 = 2 Hz = 0.5s period. 4 unit tests in layerLfo.test.ts, integration test in synthesizer.test.ts:670-693."
     },
     {
-      "id": "realtime-synthesis-integration",
-      "title": "Real-time synthesis engine applies all layer LFO modulations correctly",
-      "description": "Real-time synthesis engine applies all layer LFO modulations correctly",
+      "id": "fm-index-target-fm-layers-only",
+      "title": "FM Index target option only appears for FM layer types",
+      "description": "FM Index target option only appears for FM layer types",
       "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI",
-        "Step 2: Create preset with layer LFOs configured",
-        "Step 3: Enable real-time playback (MIDI or keyboard)",
-        "Step 4: Play notes and verify LFO modulations are audible in real-time"
+        "Step 1: Open the Synthesizer UI in browser",
+        "Step 2: Add an Oscillator layer and open LFO section",
+        "Step 3: Verify 'fmIndex' is NOT in target dropdown",
+        "Step 4: Add an FM layer and open LFO section",
+        "Step 5: Verify 'fmIndex' IS available in target dropdown"
       ],
       "priority": 2,
       "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": "Verified: realtimeSynth.ts uses createLayerLFO (line 15 import, lines 257-285 processing). LFO sources tracked for cleanup (line 272), stopped on release (lines 405-411). Handles all 6 targets via shared synthCore.createLayerLFO function."
+      "notes": "Verified: LayerLFOEditor.tsx lines 253-255 conditionally adds fmIndex to availableTargets only when layer.type === 'fm'. Schema validation in soundConfig.ts also enforces this constraint."
+    },
+    {
+      "id": "offline-synthesis-integration",
+      "title": "Offline synthesis engine applies all layer LFO modulations correctly",
+      "description": "Offline synthesis engine applies all layer LFO modulations correctly",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI",
+        "Step 2: Create preset with multiple layers, each having 2 LFOs with different targets",
+        "Step 3: Render the sound offline",
+        "Step 4: Verify all modulations are audible in rendered output"
+      ],
+      "priority": 2,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Added 11 integration tests in synthesizer.test.ts verifying all 6 LFO targets work in offline synthesis. Fixed pan LFO routing to insert panner before layerGain in signal chain."
     },
     {
       "id": "filter-q-modulation-offline",
@@ -341,6 +245,148 @@
       "passes": true,
       "source": "json:.afk/tasks.json",
       "notes": "Implemented in synthCore.ts:1288-1300. Unit tests in layerLfo.test.ts:300-347, integration test in synthesizer.test.ts:565-582 verify filterQ modulation works in offline synthesis."
+    },
+    {
+      "id": "filter-modulation-offline",
+      "title": "Filter modulation target produces wah-style filter sweeps in offline synthesis",
+      "description": "Filter modulation target produces wah-style filter sweeps in offline synthesis",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI in browser",
+        "Step 2: Add a layer with an oscillator and enable layer filter",
+        "Step 3: Add an LFO with target set to 'filter'",
+        "Step 4: Set depth to 100% and frequency to 2Hz",
+        "Step 5: Render the sound",
+        "Step 6: Verify audible filter cutoff modulation in output"
+      ],
+      "priority": 2,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Implemented in synthCore.ts:1216-1228. Filter target modulates layerFilterNode.frequency for wah/auto-wah effect. Integration test at synthesizer.test.ts:494-515 verifies filter LFO works in offline synthesis."
+    },
+    {
+      "id": "preset-lfo-persistence",
+      "title": "Layer LFO configurations save and load correctly in presets",
+      "description": "Layer LFO configurations save and load correctly in presets",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI",
+        "Step 2: Create preset with layer LFOs on multiple layers",
+        "Step 3: Export/save the preset",
+        "Step 4: Reload the page and load the preset",
+        "Step 5: Verify all LFO configurations are restored correctly"
+      ],
+      "priority": 2,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Added 3 LFO persistence tests in presets.test.ts verifying: full LFO round-trip, empty/undefined handling, and all parameter types (waveforms, targets, sync modes)"
+    },
+    {
+      "id": "retrigger-sync-mode",
+      "title": "Retrigger sync mode resets LFO phase on each note-on event",
+      "description": "Retrigger sync mode resets LFO phase on each note-on event",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI in browser",
+        "Step 2: Add a layer with an LFO set to 'retrigger' sync mode",
+        "Step 3: Set target to 'gain' with visible depth and slow frequency",
+        "Step 4: Play multiple notes in real-time mode",
+        "Step 5: Verify LFO phase resets to start on each new note"
+      ],
+      "priority": 2,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Verified: realtimeSynth creates new LFO oscillators per noteOn, oscillators start at phase 0. Test at layerLfo.test.ts:401-424 confirms retrigger uses direct frequency."
+    },
+    {
+      "id": "pan-modulation-offline",
+      "title": "Pan modulation target creates stereo movement in offline synthesis",
+      "description": "Pan modulation target creates stereo movement in offline synthesis",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI in browser",
+        "Step 2: Add a layer with an oscillator",
+        "Step 3: Add an LFO with target set to 'pan'",
+        "Step 4: Set depth to 100% and frequency to 1Hz",
+        "Step 5: Render the sound",
+        "Step 6: Verify audible left-right stereo movement in output"
+      ],
+      "priority": 2,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Verified: synthCore.ts:1269-1280 creates StereoPanner and modulates pan AudioParam with LFO. synthesizer.ts:120-130 inserts panner in signal chain. Tests confirm: 'should apply layer LFO targeting pan' and 'should handle layer with pan set and LFO targeting pan' pass."
+    },
+    {
+      "id": "gain-modulation-offline",
+      "title": "Gain modulation target produces audible tremolo effect in offline synthesis",
+      "description": "Gain modulation target produces audible tremolo effect in offline synthesis",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI in browser",
+        "Step 2: Add a layer with an oscillator",
+        "Step 3: Add an LFO with target set to 'gain'",
+        "Step 4: Set depth to 100% and frequency to 5Hz",
+        "Step 5: Render the sound",
+        "Step 6: Verify audible amplitude modulation (tremolo) in output"
+      ],
+      "priority": 2,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Code verified: synthCore.ts createLayerLFO() handles gain target (lines 1198-1213), creates modulation gain node, connects to layerGainNode.gain. synthesizer.ts calls createLayerLFO for layer LFOs. Unit tests in layerLfo.test.ts verify connection."
+    },
+    {
+      "id": "component-tests-pass",
+      "title": "LayerLFOEditor component tests pass",
+      "description": "LayerLFOEditor component tests pass",
+      "acceptanceCriteria": [
+        "Step 1: Run 'bun test LayerLFOEditor'",
+        "Step 2: Verify all component tests pass"
+      ],
+      "priority": 2,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Verified: 4 tests pass"
+    },
+    {
+      "id": "lfo-delay-parameter",
+      "title": "LFO delay parameter postpones modulation onset",
+      "description": "LFO delay parameter postpones modulation onset",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI in browser",
+        "Step 2: Add a layer with an LFO targeting 'gain'",
+        "Step 3: Set delay to 0.5 seconds, depth to 100%",
+        "Step 4: Render the sound",
+        "Step 5: Verify modulation starts after 0.5 second delay"
+      ],
+      "priority": 3,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "LFO delay already implemented: schema (soundConfig.ts:264), audio engine (synthCore.ts:1367-1381 applies delay envelope), UI (LayerLFOEditor.tsx:409-417 delay knob), tests (layerLfo.test.ts:568-660 verify delay behavior)"
+    },
+    {
+      "id": "delay-fade-knobs",
+      "title": "Compact inline knobs for delay and fade parameters",
+      "description": "Compact inline knobs for delay and fade parameters",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI in browser",
+        "Step 2: Add a layer and add an LFO",
+        "Step 3: Verify delay knob exists and is adjustable",
+        "Step 4: Verify fade knob exists and is adjustable"
+      ],
+      "priority": 3,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Verified: LayerLFOEditor renders MiniKnob controls for delay and fade using bounds and updateLfo handlers."
+    },
+    {
+      "id": "frequency-depth-knobs",
+      "title": "Compact inline knobs for frequency and depth parameters",
+      "description": "Compact inline knobs for frequency and depth parameters",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI in browser",
+        "Step 2: Add a layer and add an LFO",
+        "Step 3: Verify frequency knob exists and is adjustable",
+        "Step 4: Verify depth knob exists and is adjustable"
+      ],
+      "priority": 3,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Verified: LayerLFOEditor renders MiniKnob controls for frequency (non-tempo sync) and depth with bounds and drag/input handling."
     },
     {
       "id": "sync-mode-toggle",
@@ -373,38 +419,6 @@
       "notes": "Verified: LayerLFOEditor integrated at SynthesizerUI.tsx:979. LFO section at lines 936-1011 uses MUI Collapse with showLfos state for expand/collapse. Header shows badge count (lines 955-965) and rotating arrow indicator (line 972)."
     },
     {
-      "id": "add-lfo-button",
-      "title": "Add LFO button allows adding up to 2 LFOs per layer",
-      "description": "Add LFO button allows adding up to 2 LFOs per layer",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add a layer with no LFOs",
-        "Step 3: Click 'Add LFO' button, verify first LFO appears",
-        "Step 4: Click 'Add LFO' again, verify second LFO appears",
-        "Step 5: Verify 'Add LFO' button is hidden or disabled after 2 LFOs"
-      ],
-      "priority": 3,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Button at SynthesizerUI.tsx:991-1009 with canAddLfo=lfos.length<2 (line 577). addLfo() at lines 579-588 creates default LFO. Button disabled={!canAddLfo} with opacity 0.5 and cursor:not-allowed when at limit."
-    },
-    {
-      "id": "lfo-delay-parameter",
-      "title": "LFO delay parameter postpones modulation onset",
-      "description": "LFO delay parameter postpones modulation onset",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add a layer with an LFO targeting 'gain'",
-        "Step 3: Set delay to 0.5 seconds, depth to 100%",
-        "Step 4: Render the sound",
-        "Step 5: Verify modulation starts after 0.5 second delay"
-      ],
-      "priority": 3,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "LFO delay already implemented: schema (soundConfig.ts:264), audio engine (synthCore.ts:1367-1381 applies delay envelope), UI (LayerLFOEditor.tsx:409-417 delay knob), tests (layerLfo.test.ts:568-660 verify delay behavior)"
-    },
-    {
       "id": "target-dropdown-context-aware",
       "title": "Target dropdown shows context-aware options based on layer type",
       "description": "Target dropdown shows context-aware options based on layer type",
@@ -419,36 +433,6 @@
       "passes": true,
       "source": "json:.afk/tasks.json",
       "notes": "Standard targets (gain, filter, pitch, pan, filterQ) shown for all layer types. fmIndex additionally shown for FM layers only. 5 new tests verify context-aware behaviour."
-    },
-    {
-      "id": "waveform-selector-icons",
-      "title": "Waveform selector displays icon buttons for quick waveform switching",
-      "description": "Waveform selector displays icon buttons for quick waveform switching",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add a layer and add an LFO",
-        "Step 3: Verify waveform selector shows icon buttons (∿ ⊓ ⋰ △ ◊)",
-        "Step 4: Click each icon and verify waveform changes"
-      ],
-      "priority": 3,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Updated LayerLFOEditor waveform buttons to use a dedicated icon map, explicit order, and labels for icon switching."
-    },
-    {
-      "id": "frequency-depth-knobs",
-      "title": "Compact inline knobs for frequency and depth parameters",
-      "description": "Compact inline knobs for frequency and depth parameters",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add a layer and add an LFO",
-        "Step 3: Verify frequency knob exists and is adjustable",
-        "Step 4: Verify depth knob exists and is adjustable"
-      ],
-      "priority": 3,
-      "passes": true,
-      "source": "json:.afk/tasks.json",
-      "notes": "Verified: LayerLFOEditor renders MiniKnob controls for frequency (non-tempo sync) and depth with bounds and drag/input handling."
     },
     {
       "id": "remove-lfo-button",
@@ -484,21 +468,6 @@
       "notes": "Verified: tempo multiplier selector is only rendered when lfo.sync === 'tempo' in LayerLFOEditor."
     },
     {
-      "id": "delay-fade-knobs",
-      "title": "Compact inline knobs for delay and fade parameters",
-      "description": "Compact inline knobs for delay and fade parameters",
-      "acceptanceCriteria": [
-        "Step 1: Open the Synthesizer UI in browser",
-        "Step 2: Add a layer and add an LFO",
-        "Step 3: Verify delay knob exists and is adjustable",
-        "Step 4: Verify fade knob exists and is adjustable"
-      ],
-      "priority": 3,
-      "passes": false,
-      "source": "json:.afk/tasks.json",
-      "notes": ""
-    },
-    {
       "id": "lfo-fade-parameter",
       "title": "LFO fade parameter gradually increases modulation depth",
       "description": "LFO fade parameter gradually increases modulation depth",
@@ -513,6 +482,37 @@
       "passes": false,
       "source": "json:.afk/tasks.json",
       "notes": ""
+    },
+    {
+      "id": "add-lfo-button",
+      "title": "Add LFO button allows adding up to 2 LFOs per layer",
+      "description": "Add LFO button allows adding up to 2 LFOs per layer",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI in browser",
+        "Step 2: Add a layer with no LFOs",
+        "Step 3: Click 'Add LFO' button, verify first LFO appears",
+        "Step 4: Click 'Add LFO' again, verify second LFO appears",
+        "Step 5: Verify 'Add LFO' button is hidden or disabled after 2 LFOs"
+      ],
+      "priority": 3,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Button at SynthesizerUI.tsx:991-1009 with canAddLfo=lfos.length<2 (line 577). addLfo() at lines 579-588 creates default LFO. Button disabled={!canAddLfo} with opacity 0.5 and cursor:not-allowed when at limit."
+    },
+    {
+      "id": "waveform-selector-icons",
+      "title": "Waveform selector displays icon buttons for quick waveform switching",
+      "description": "Waveform selector displays icon buttons for quick waveform switching",
+      "acceptanceCriteria": [
+        "Step 1: Open the Synthesizer UI in browser",
+        "Step 2: Add a layer and add an LFO",
+        "Step 3: Verify waveform selector shows icon buttons (∿ ⊓ ⋰ △ ◊)",
+        "Step 4: Click each icon and verify waveform changes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "source": "json:.afk/tasks.json",
+      "notes": "Updated LayerLFOEditor waveform buttons to use a dedicated icon map, explicit order, and labels for icon switching."
     },
     {
       "id": "collapsible-section-badge",
@@ -530,5 +530,5 @@
       "notes": ""
     }
   ],
-  "lastSynced": "2026-01-16T18:38:32.106643"
+  "lastSynced": "2026-01-16T19:28:07.101613"
 }
