@@ -321,9 +321,9 @@
         "Step 5: Verify LFO phase continues between notes (no reset)"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Implemented persistent LFO storage in RealtimeSynth for 'free' mode. Creates shared LFO oscillators with per-voice modulation routing. Added createPersistentLFOSource() and connectLFOModulationRouting() in synthCore.ts with 8 new tests."
     },
     {
       "id": "pan-modulation-offline",
