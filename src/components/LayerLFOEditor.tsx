@@ -235,19 +235,9 @@ export function LayerLFOEditor({ lfo, layer, onUpdate, onRemove, isMobile = fals
     onUpdate(updated);
   };
 
-  // Filter target options based on layer type and filter existence
-  const availableTargets: LayerLfoTarget[] = [];
-  
-  // Always available
-  availableTargets.push('gain', 'pitch');
-  
-  // Pan available if layer has pan property (or can be added)
-  availableTargets.push('pan');
-  
-  // Filter targets only if filter exists
-  if (layer.filter) {
-    availableTargets.push('filter', 'filterQ');
-  }
+  // Filter target options based on layer type
+  // All standard targets available for all layers, fmIndex only for FM layers
+  const availableTargets: LayerLfoTarget[] = ['gain', 'filter', 'pitch', 'pan', 'filterQ'];
   
   // fmIndex only for FM layers
   if (layer.type === 'fm') {

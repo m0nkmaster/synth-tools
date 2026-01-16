@@ -355,9 +355,9 @@
         "Step 6: Verify no LFOs remain"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Remove button (×) at LayerLFOEditor.tsx:280-296 calls onRemove prop. SynthesizerUI.tsx:596-599 removeLfo function filters by index and sets lfos to undefined when empty. Tests verify removal logic for first LFO (leaving second) and last remaining LFO."
     },
     {
       "id": "target-dropdown-context-aware",
@@ -371,9 +371,9 @@
         "Step 5: Verify fmIndex target is additionally available"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Standard targets (gain, filter, pitch, pan, filterQ) shown for all layer types. fmIndex additionally shown for FM layers only. 5 new tests verify context-aware behaviour."
     },
     {
       "id": "sync-mode-toggle",

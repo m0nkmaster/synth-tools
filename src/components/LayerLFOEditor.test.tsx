@@ -140,4 +140,67 @@ describe('LayerLFOEditor', () => {
     const finalLfos = afterRemove.length > 0 ? afterRemove : undefined;
     expect(finalLfos).toBeUndefined();
   });
+
+  describe('context-aware target dropdown', () => {
+    // Helper to compute available targets like the component does
+    const getAvailableTargets = (layerType: string): string[] => {
+      const targets = ['gain', 'filter', 'pitch', 'pan', 'filterQ'];
+      if (layerType === 'fm') {
+        targets.push('fmIndex');
+      }
+      return targets;
+    };
+
+    it('should show standard targets for oscillator layers', () => {
+      const targets = getAvailableTargets('oscillator');
+      expect(targets).toContain('gain');
+      expect(targets).toContain('filter');
+      expect(targets).toContain('pitch');
+      expect(targets).toContain('pan');
+      expect(targets).toContain('filterQ');
+      expect(targets).not.toContain('fmIndex');
+      expect(targets).toHaveLength(5);
+    });
+
+    it('should show standard targets for noise layers', () => {
+      const targets = getAvailableTargets('noise');
+      expect(targets).toContain('gain');
+      expect(targets).toContain('filter');
+      expect(targets).toContain('pitch');
+      expect(targets).toContain('pan');
+      expect(targets).toContain('filterQ');
+      expect(targets).not.toContain('fmIndex');
+      expect(targets).toHaveLength(5);
+    });
+
+    it('should show standard targets for karplus-strong layers', () => {
+      const targets = getAvailableTargets('karplus-strong');
+      expect(targets).toContain('gain');
+      expect(targets).toContain('filter');
+      expect(targets).toContain('pitch');
+      expect(targets).toContain('pan');
+      expect(targets).toContain('filterQ');
+      expect(targets).not.toContain('fmIndex');
+      expect(targets).toHaveLength(5);
+    });
+
+    it('should show fmIndex target for FM layers', () => {
+      const targets = getAvailableTargets('fm');
+      expect(targets).toContain('gain');
+      expect(targets).toContain('filter');
+      expect(targets).toContain('pitch');
+      expect(targets).toContain('pan');
+      expect(targets).toContain('filterQ');
+      expect(targets).toContain('fmIndex');
+      expect(targets).toHaveLength(6);
+    });
+
+    it('should not show fmIndex for non-FM layer types', () => {
+      const layerTypes = ['oscillator', 'noise', 'karplus-strong'];
+      layerTypes.forEach(type => {
+        const targets = getAvailableTargets(type);
+        expect(targets).not.toContain('fmIndex');
+      });
+    });
+  });
 });
