@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createLayerLFO } from './synthCore';
+import { createLayerLFO, createPersistentLFOSource, connectLFOModulationRouting } from './synthCore';
 import type { LayerLFOConfig } from '../types/soundConfig';
 
 describe('createLayerLFO', () => {
@@ -738,5 +738,210 @@ describe('createLayerLFO', () => {
       expect(bufferSource.loop).toBe(true);
       expect(bufferSource.buffer).toBeDefined();
     });
+  });
+});
+
+describe('createPersistentLFOSource', () => {
+  let ctx: AudioContext;
+
+  beforeEach(() => {
+    ctx = new AudioContext();
+  });
+
+  it('should create a persistent LFO source with output gain node', () => {
+    const lfo: LayerLFOConfig = {
+      waveform: 'sine',
+      frequency: 2,
+      depth: 0.5,
+      target: 'gain',
+      sync: 'free'
+    };
+
+    const result = createPersistentLFOSource(ctx, lfo);
+
+    expect(result.source).toBeDefined();
+    expect(result.output).toBeDefined();
+    expect(result.output.gain.value).toBe(1.0);
+  });
+
+  it('should use frequency directly for free sync mode', () => {
+    const lfo: LayerLFOConfig = {
+      waveform: 'sine',
+      frequency: 5,
+      depth: 0.3,
+      target: 'gain',
+      sync: 'free'
+    };
+
+    const result = createPersistentLFOSource(ctx, lfo);
+    const osc = result.source as OscillatorNode;
+    expect(osc.frequency.value).toBe(5);
+  });
+
+  it('should calculate tempo sync frequency from BPM', () => {
+    const lfo: LayerLFOConfig = {
+      waveform: 'sine',
+      frequency: 1,
+      depth: 0.5,
+      target: 'gain',
+      sync: 'tempo',
+      tempoMultiplier: 0.25
+    };
+
+    const result = createPersistentLFOSource(ctx, lfo, 120);
+    const osc = result.source as OscillatorNode;
+    // 120 BPM, 0.25 multiplier = (120/60) / (4 * 0.25) = 2 Hz
+    expect(osc.frequency.value).toBe(2);
+  });
+
+  it('should create buffer source for random waveform', () => {
+    const lfo: LayerLFOConfig = {
+      waveform: 'random',
+      frequency: 2,
+      depth: 0.3,
+      target: 'gain',
+      sync: 'free'
+    };
+
+    const result = createPersistentLFOSource(ctx, lfo);
+    expect(result.source).toHaveProperty('buffer');
+    expect((result.source as AudioBufferSourceNode).loop).toBe(true);
+  });
+});
+
+describe('connectLFOModulationRouting', () => {
+  let ctx: AudioContext;
+
+  beforeEach(() => {
+    ctx = new AudioContext();
+  });
+
+  it('should connect persistent LFO output to voice targets', () => {
+    const lfo: LayerLFOConfig = {
+      waveform: 'sine',
+      frequency: 2,
+      depth: 0.5,
+      target: 'gain',
+      sync: 'free'
+    };
+
+    // Create persistent LFO
+    const persistentLFO = createPersistentLFOSource(ctx, lfo);
+    
+    // Create voice nodes
+    const layerGain = ctx.createGain();
+    layerGain.gain.value = 0.5;
+
+    // Connect modulation routing
+    const result = connectLFOModulationRouting(
+      ctx,
+      lfo,
+      persistentLFO.output,
+      layerGain,
+      null,
+      [],
+      ctx.currentTime
+    );
+
+    // For gain target, outputNode should be null
+    expect(result.outputNode).toBeNull();
+  });
+
+  it('should apply delay and fade envelope per voice', () => {
+    const lfo: LayerLFOConfig = {
+      waveform: 'sine',
+      frequency: 2,
+      depth: 0.5,
+      target: 'gain',
+      delay: 0.3,
+      fade: 0.2,
+      sync: 'free'
+    };
+
+    const persistentLFO = createPersistentLFOSource(ctx, lfo);
+    const layerGain = ctx.createGain();
+
+    // Should not throw
+    const result = connectLFOModulationRouting(
+      ctx,
+      lfo,
+      persistentLFO.output,
+      layerGain,
+      null,
+      [],
+      ctx.currentTime
+    );
+
+    expect(result.outputNode).toBeNull();
+  });
+
+  it('should create panner for pan target', () => {
+    const lfo: LayerLFOConfig = {
+      waveform: 'sine',
+      frequency: 1,
+      depth: 0.8,
+      target: 'pan',
+      sync: 'free'
+    };
+
+    const persistentLFO = createPersistentLFOSource(ctx, lfo);
+    const layerGain = ctx.createGain();
+
+    const result = connectLFOModulationRouting(
+      ctx,
+      lfo,
+      persistentLFO.output,
+      layerGain,
+      null,
+      [],
+      ctx.currentTime
+    );
+
+    // Pan target returns the panner as outputNode
+    expect(result.outputNode).not.toBeNull();
+  });
+
+  it('should allow same persistent LFO to connect to multiple voices', () => {
+    const lfo: LayerLFOConfig = {
+      waveform: 'sine',
+      frequency: 2,
+      depth: 0.5,
+      target: 'gain',
+      sync: 'free'
+    };
+
+    // Create one persistent LFO
+    const persistentLFO = createPersistentLFOSource(ctx, lfo);
+    
+    // Create two separate voice gain nodes
+    const voice1Gain = ctx.createGain();
+    const voice2Gain = ctx.createGain();
+
+    // Connect to first voice
+    const result1 = connectLFOModulationRouting(
+      ctx,
+      lfo,
+      persistentLFO.output,
+      voice1Gain,
+      null,
+      [],
+      ctx.currentTime
+    );
+
+    // Connect same LFO to second voice
+    const result2 = connectLFOModulationRouting(
+      ctx,
+      lfo,
+      persistentLFO.output,
+      voice2Gain,
+      null,
+      [],
+      ctx.currentTime + 0.5
+    );
+
+    // Both connections should succeed
+    expect(result1.outputNode).toBeNull();
+    expect(result2.outputNode).toBeNull();
+    // The persistent LFO is shared (same source)
   });
 });

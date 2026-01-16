@@ -1113,6 +1113,198 @@ export function createLFO(
  * Create and apply per-layer LFO modulation
  * Returns the output node (if routing changes signal path) and LFO sources for cleanup
  */
+/**
+ * Persistent LFO source for 'free' sync mode in real-time synthesis.
+ * The LFO runs continuously and maintains phase across note triggers.
+ */
+export interface PersistentLFOSource {
+  source: AudioScheduledSourceNode;
+  output: GainNode; // The LFO output node to connect modulation routing to
+}
+
+/**
+ * Create a persistent LFO source that runs continuously.
+ * Used for 'free' sync mode where phase should not reset on each note.
+ */
+export function createPersistentLFOSource(
+  ctx: AudioContext,
+  lfo: LayerLFOConfig,
+  bpm?: number
+): PersistentLFOSource {
+  const syncMode = lfo.sync ?? 'free';
+  let safeFreq: number;
+  
+  if (syncMode === 'tempo') {
+    const effectiveBpm = bpm ?? 120;
+    const tempoMult = safe(lfo.tempoMultiplier, 1);
+    safeFreq = (effectiveBpm / 60) / (4 * tempoMult);
+  } else {
+    safeFreq = Math.max(BOUNDS.layerLfo.frequency.min, Math.min(BOUNDS.layerLfo.frequency.max, safe(lfo.frequency, 1)));
+  }
+
+  let lfoSource: AudioScheduledSourceNode;
+  if (lfo.waveform === 'random') {
+    const bufferSize = ctx.sampleRate * 10;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    const samplesPerStep = Math.max(1, Math.floor(ctx.sampleRate / (safeFreq * 10)));
+    let currentValue = Math.random() * 2 - 1;
+    for (let i = 0; i < bufferSize; i++) {
+      if (i % samplesPerStep === 0) {
+        currentValue = Math.random() * 2 - 1;
+      }
+      data[i] = currentValue;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    lfoSource = source;
+  } else {
+    const osc = ctx.createOscillator();
+    osc.type = lfo.waveform;
+    osc.frequency.value = Math.max(0.01, safeFreq);
+    lfoSource = osc;
+  }
+
+  // Create a gain node as the LFO output (always at 1.0 for persistent sources)
+  const output = ctx.createGain();
+  output.gain.value = 1.0;
+  lfoSource.connect(output);
+  lfoSource.start(0); // Start immediately so phase runs from context time 0
+
+  return { source: lfoSource, output };
+}
+
+/**
+ * Connect modulation routing from an existing LFO output to voice targets.
+ * Used for 'free' sync mode where a persistent LFO is shared across voices.
+ */
+export function connectLFOModulationRouting(
+  ctx: AnyAudioContext,
+  lfo: LayerLFOConfig,
+  persistentLFOOutput: GainNode,
+  layerGainNode: GainNode | null,
+  layerFilterNode: BiquadFilterNode | null,
+  oscillatorSources: AudioScheduledSourceNode[],
+  startTime: number,
+  layerPanner: StereoPannerNode | null = null,
+  fmModulationOutput: GainNode | null = null
+): { outputNode: AudioNode | null } {
+  const delay = Math.max(BOUNDS.layerLfo.delay.min, Math.min(BOUNDS.layerLfo.delay.max, safe(lfo.delay, 0)));
+  const fade = Math.max(BOUNDS.layerLfo.fade.min, Math.min(BOUNDS.layerLfo.fade.max, safe(lfo.fade, 0)));
+  const safeDepth = Math.max(BOUNDS.layerLfo.depth.min, Math.min(BOUNDS.layerLfo.depth.max, safe(lfo.depth, 0.5)));
+
+  // Create per-voice LFO gain with delay/fade envelope
+  const lfoGain = ctx.createGain();
+  lfoGain.gain.setValueAtTime(0, startTime);
+  if (delay > 0) {
+    lfoGain.gain.setValueAtTime(0, startTime + delay);
+    if (fade > 0) {
+      lfoGain.gain.linearRampToValueAtTime(1, startTime + delay + fade);
+    } else {
+      lfoGain.gain.setValueAtTime(1, startTime + delay);
+    }
+  } else if (fade > 0) {
+    lfoGain.gain.linearRampToValueAtTime(1, startTime + fade);
+  } else {
+    lfoGain.gain.setValueAtTime(1, startTime);
+  }
+
+  // Connect persistent LFO output to this voice's gain envelope
+  persistentLFOOutput.connect(lfoGain);
+
+  // Route based on target (same logic as createLayerLFO)
+  return routeLFOToTarget(ctx, lfo, lfoGain, safeDepth, layerGainNode, layerFilterNode, oscillatorSources, layerPanner, fmModulationOutput);
+}
+
+/**
+ * Internal function to route LFO signal to the appropriate target.
+ */
+function routeLFOToTarget(
+  ctx: AnyAudioContext,
+  lfo: LayerLFOConfig,
+  lfoGain: GainNode,
+  safeDepth: number,
+  layerGainNode: GainNode | null,
+  layerFilterNode: BiquadFilterNode | null,
+  oscillatorSources: AudioScheduledSourceNode[],
+  layerPanner: StereoPannerNode | null,
+  fmModulationOutput: GainNode | null
+): { outputNode: AudioNode | null } {
+  switch (lfo.target) {
+    case 'gain': {
+      if (layerGainNode) {
+        const modulationGain = ctx.createGain();
+        modulationGain.gain.value = safeDepth;
+        lfoGain.connect(modulationGain);
+        modulationGain.connect(layerGainNode.gain);
+      }
+      return { outputNode: null };
+    }
+
+    case 'filter': {
+      if (layerFilterNode) {
+        const filterGain = ctx.createGain();
+        filterGain.gain.value = safe(layerFilterNode.frequency.value * safeDepth, 1000);
+        lfoGain.connect(filterGain);
+        filterGain.connect(layerFilterNode.frequency);
+      }
+      return { outputNode: null };
+    }
+
+    case 'pitch': {
+      const detuneAmount = safeDepth * 100;
+      const detuneGain = ctx.createGain();
+      detuneGain.gain.value = safe(detuneAmount, 50);
+      lfoGain.connect(detuneGain);
+
+      for (const source of oscillatorSources) {
+        if ('detune' in source && source.detune && typeof source.detune === 'object' && 'value' in source.detune) {
+          detuneGain.connect(source.detune as AudioParam);
+        }
+      }
+      return { outputNode: null };
+    }
+
+    case 'pan': {
+      let panner = layerPanner;
+      if (!panner) {
+        panner = ctx.createStereoPanner();
+        panner.pan.value = 0;
+      }
+      const panGain = ctx.createGain();
+      panGain.gain.value = safeDepth * 1.0;
+      lfoGain.connect(panGain);
+      panGain.connect(panner.pan);
+      return { outputNode: panner };
+    }
+
+    case 'fmIndex': {
+      if (fmModulationOutput) {
+        const modulationGain = ctx.createGain();
+        modulationGain.gain.value = safeDepth;
+        lfoGain.connect(modulationGain);
+        modulationGain.connect(fmModulationOutput.gain);
+      }
+      return { outputNode: null };
+    }
+
+    case 'filterQ': {
+      if (layerFilterNode) {
+        const baseQ = layerFilterNode.Q.value;
+        const filterQGain = ctx.createGain();
+        filterQGain.gain.value = safe(baseQ * safeDepth, 1);
+        lfoGain.connect(filterQGain);
+        filterQGain.connect(layerFilterNode.Q);
+      }
+      return { outputNode: null };
+    }
+
+    default:
+      return { outputNode: null };
+  }
+}
+
 export function createLayerLFO(
   ctx: AnyAudioContext,
   lfo: LayerLFOConfig,
@@ -1141,9 +1333,8 @@ export function createLayerLFO(
     safeFreq = (effectiveBpm / 60) / (4 * tempoMult);
   } else {
     // Free or retrigger: use frequency directly
-    // Both modes start at phase 0 (oscillators naturally start at phase 0)
-    // Free: natural phase (phase 0 at startTime)
-    // Retrigger: same as free (phase 0 at startTime)
+    // For 'free' mode in real-time synth, use createPersistentLFOSource + connectLFOModulationRouting
+    // For 'retrigger' mode, create per-voice LFO (phase resets on each note)
     safeFreq = Math.max(BOUNDS.layerLfo.frequency.min, Math.min(BOUNDS.layerLfo.frequency.max, safe(lfo.frequency, 1)));
   }
 
@@ -1194,115 +1385,7 @@ export function createLayerLFO(
   sources.push(lfoSource);
 
   // Route LFO based on target
-  switch (lfo.target) {
-    case 'gain': {
-      // Modulate layerGainNode.gain with depth scaling
-      // LFO oscillates -1 to 1, we want to modulate around the base gain value
-      // Scale by depth to create tremolo effect
-      if (layerGainNode) {
-        // Get the base gain value (may be set by envelope or static value)
-        // The LFO will modulate around whatever value is currently set
-        // Scale the LFO by depth to control modulation amount
-        const modulationGain = ctx.createGain();
-        modulationGain.gain.value = safeDepth;
-        lfoGain.connect(modulationGain);
-        // Connect to layerGainNode.gain parameter
-        // This adds the LFO signal to the existing gain value
-        modulationGain.connect(layerGainNode.gain);
-      }
-      return { sources, outputNode: null };
-    }
-
-    case 'filter': {
-      // Modulate layerFilterNode.frequency with depth * baseFreq scaling
-      // Creates wah/auto-wah effect
-      if (layerFilterNode) {
-        const filterGain = ctx.createGain();
-        // Scale modulation by base frequency and depth
-        // This ensures modulation is proportional to the filter's current frequency
-        filterGain.gain.value = safe(layerFilterNode.frequency.value * safeDepth, 1000);
-        lfoGain.connect(filterGain);
-        filterGain.connect(layerFilterNode.frequency);
-      }
-      return { sources, outputNode: null };
-    }
-
-    case 'pitch': {
-      // Modulate detune of all oscillators (in cents, ±1200 = ±1 octave)
-      // Creates vibrato effect
-      const detuneAmount = safeDepth * 100; // depth 1 = 100 cents = 1 semitone
-      const detuneGain = ctx.createGain();
-      detuneGain.gain.value = safe(detuneAmount, 50);
-      lfoGain.connect(detuneGain);
-
-      // Connect to all oscillator detune parameters
-      for (const source of oscillatorSources) {
-        // Check for detune property instead of instanceof to work in test environments
-        // OscillatorNode has detune AudioParam, BufferSource does not
-        if ('detune' in source && source.detune && typeof source.detune === 'object' && 'value' in source.detune) {
-          detuneGain.connect(source.detune as AudioParam);
-        }
-      }
-      return { sources, outputNode: null };
-    }
-
-    case 'pan': {
-      // Modulate layerPanner.pan with depth * 1.0 scaling
-      // Creates auto-pan effect
-      let panner = layerPanner;
-      
-      // Create panner if pan target is used but layer.pan not set
-      if (!panner) {
-        panner = ctx.createStereoPanner();
-        panner.pan.value = 0; // Start at centre
-      }
-      
-      // Modulate pan with depth scaling (depth * 1.0 = full pan range)
-      const panGain = ctx.createGain();
-      panGain.gain.value = safeDepth * 1.0;
-      lfoGain.connect(panGain);
-      panGain.connect(panner.pan);
-      
-      // Return panner as outputNode (replaces layer output)
-      // If panner already exists, synthesizer will handle routing appropriately
-      return { sources, outputNode: panner };
-    }
-
-    case 'fmIndex': {
-      // Modulate FM modulation index (modulationOutput.gain) with depth scaling
-      // Creates dynamic FM timbre changes
-      if (fmModulationOutput) {
-        // Get the base modulation index value (may be set by envelope or static value)
-        // The LFO will modulate around whatever value is currently set
-        // Scale the LFO by depth to control modulation amount
-        const modulationGain = ctx.createGain();
-        modulationGain.gain.value = safeDepth;
-        lfoGain.connect(modulationGain);
-        // Connect to fmModulationOutput.gain parameter
-        // This adds the LFO signal to the existing gain value
-        modulationGain.connect(fmModulationOutput.gain);
-      }
-      return { sources, outputNode: null };
-    }
-
-    case 'filterQ': {
-      // Modulate layerFilterNode.Q with depth * baseQ scaling
-      // Creates dynamic resonance modulation (wah-like effect)
-      if (layerFilterNode) {
-        const baseQ = layerFilterNode.Q.value;
-        const filterQGain = ctx.createGain();
-        // Scale modulation by base Q value and depth
-        // This ensures modulation is proportional to the filter's current resonance
-        filterQGain.gain.value = safe(baseQ * safeDepth, 1);
-        lfoGain.connect(filterQGain);
-        filterQGain.connect(layerFilterNode.Q);
-      }
-      return { sources, outputNode: null };
-    }
-
-    default:
-      // Other targets will be implemented in later stories
-      return { sources, outputNode: null };
-  }
+  const routingResult = routeLFOToTarget(ctx, lfo, lfoGain, safeDepth, layerGainNode, layerFilterNode, oscillatorSources, layerPanner, fmModulationOutput);
+  return { sources, outputNode: routingResult.outputNode };
 }
 
