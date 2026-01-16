@@ -386,9 +386,9 @@
         "Step 4: Toggle through all 3 modes and verify each is selectable"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: SYNC dropdown at LayerLFOEditor.tsx:335-356 shows all 3 modes (FREE, RETRIG, TEMPO). updateLfo() handles mode switching and clears tempoMultiplier when switching away from tempo mode. 3 new tests verify sync mode toggle behaviour."
     },
     {
       "id": "frequency-depth-knobs",

@@ -267,6 +267,17 @@
         "Only OscillatorNodes with detune AudioParam get modulated (bufferSource excluded)",
         "Unit tests in layerLfo.test.ts:115-189, integration test in synthesizer.test.ts:517-537"
       ]
+    },
+    "sync-mode-toggle": {
+      "id": "sync-mode-toggle",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "SYNC dropdown at LayerLFOEditor.tsx:335-356 shows all 3 modes: FREE, RETRIG, TEMPO",
+        "updateLfo() clears tempoMultiplier when sync !== 'tempo' for clean config state",
+        "3 new tests in LayerLFOEditor.test.tsx verify sync mode toggle behaviour and tempoMultiplier cleanup"
+      ]
     }
   }
 }
