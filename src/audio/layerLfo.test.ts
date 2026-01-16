@@ -422,6 +422,27 @@ describe('createLayerLFO', () => {
       const osc = result.sources[0] as any;
       expect(osc.frequency.value).toBe(4);
     });
+
+    it('should create a new LFO source for each call (phase resets on each note)', () => {
+      const layerGain = ctx.createGain();
+      const lfo: LayerLFOConfig = {
+        waveform: 'sine',
+        frequency: 2,
+        depth: 0.5,
+        target: 'gain',
+        sync: 'retrigger'
+      };
+
+      // Simulate two notes triggering at different times
+      const result1 = createLayerLFO(ctx, lfo, layerGain, null, [], 0);
+      const result2 = createLayerLFO(ctx, lfo, layerGain, null, [], 0.5);
+
+      // Each call creates a new LFO source (not shared)
+      expect(result1.sources).toHaveLength(1);
+      expect(result2.sources).toHaveLength(1);
+      // The sources are distinct objects (not the same oscillator)
+      expect(result1.sources[0]).not.toBe(result2.sources[0]);
+    });
   });
 
   describe('tempo sync mode', () => {
