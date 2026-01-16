@@ -12,11 +12,10 @@ describe('synthesizeSound', () => {
         oscillator: { waveform: 'sine', frequency: 440, detune: 0 }
       }]
     },
-    envelope: { attack: 0.01, decay: 0.1, sustain: 0.5, release: 0.1, attackCurve: 'exponential', releaseCurve: 'exponential' },
+    envelope: { attack: 0.01, decay: 0.1, sustain: 0.5, release: 0.1 },
     effects: {},
-    spatial: { pan: 0, width: 1 },
     timing: { duration: 0.5 },
-    dynamics: { velocity: 0.8, gain: 0, normalize: true },
+    dynamics: { velocity: 0.8, normalize: true },
     metadata: { name: 'Test', category: 'other', description: '', tags: [] }
   };
 
@@ -185,7 +184,7 @@ describe('synthesizeSound', () => {
     const config: SoundConfig = {
       ...baseConfig,
       effects: {
-        reverb: { type: 'room', size: 0.7, decay: 1.5, damping: 0.5, mix: 0.4, predelay: 10 }
+        reverb: { decay: 1.5, damping: 0.5, mix: 0.4 }
       }
     };
     const buffer = await synthesizeSound(config);
@@ -196,7 +195,7 @@ describe('synthesizeSound', () => {
     const config: SoundConfig = {
       ...baseConfig,
       effects: {
-        delay: { time: 0.25, feedback: 0.3, mix: 0.5, sync: false, pingPong: false }
+        delay: { time: 0.25, feedback: 0.3, mix: 0.5 }
       }
     };
     const buffer = await synthesizeSound(config);
@@ -424,7 +423,7 @@ describe('synthesizeSound', () => {
     const config: SoundConfig = {
       ...baseConfig,
       filter: { type: 'lowpass', frequency: 1000, q: 2 },
-      lfo: { waveform: 'sine', frequency: 5, depth: 0.5, target: 'filter', phase: 0 }
+      lfo: { waveform: 'sine', frequency: 5, depth: 0.5, target: 'filter' }
     };
     const buffer = await synthesizeSound(config);
     expect(buffer.length).toBeGreaterThan(0);
@@ -433,7 +432,7 @@ describe('synthesizeSound', () => {
   it('should apply LFO to amplitude', async () => {
     const config: SoundConfig = {
       ...baseConfig,
-      lfo: { waveform: 'sine', frequency: 4, depth: 0.3, target: 'amplitude', phase: 0 }
+      lfo: { waveform: 'sine', frequency: 4, depth: 0.3, target: 'amplitude' }
     };
     const buffer = await synthesizeSound(config);
     expect(buffer.length).toBeGreaterThan(0);
@@ -442,7 +441,7 @@ describe('synthesizeSound', () => {
   it('should apply LFO to pan', async () => {
     const config: SoundConfig = {
       ...baseConfig,
-      lfo: { waveform: 'triangle', frequency: 2, depth: 0.8, target: 'pan', phase: 0 }
+      lfo: { waveform: 'triangle', frequency: 2, depth: 0.8, target: 'pan' }
     };
     const buffer = await synthesizeSound(config);
     expect(buffer.length).toBeGreaterThan(0);
@@ -452,7 +451,7 @@ describe('synthesizeSound', () => {
     const config: SoundConfig = {
       ...baseConfig,
       timing: { duration: 2 },
-      lfo: { waveform: 'sine', frequency: 5, depth: 0.5, target: 'filter', phase: 0, delay: 0.5, fade: 0.3 },
+      lfo: { waveform: 'sine', frequency: 5, depth: 0.5, target: 'filter', delay: 0.5, fade: 0.3 },
       filter: { type: 'lowpass', frequency: 1000, q: 2 }
     };
     const buffer = await synthesizeSound(config);
@@ -463,7 +462,7 @@ describe('synthesizeSound', () => {
     const config: SoundConfig = {
       ...baseConfig,
       filter: { type: 'lowpass', frequency: 1000, q: 2 },
-      lfo: { waveform: 'random', frequency: 10, depth: 0.6, target: 'filter', phase: 0 }
+      lfo: { waveform: 'random', frequency: 10, depth: 0.6, target: 'filter' }
     };
     const buffer = await synthesizeSound(config);
     expect(buffer.length).toBeGreaterThan(0);

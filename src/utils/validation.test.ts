@@ -5,7 +5,8 @@
 import { describe, test, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
-import { clamp, validateSoundConfig, validateSoundConfigJSON, BOUNDS } from './validation';
+import { validateSoundConfig, validateSoundConfigJSON, BOUNDS } from './validation';
+import { clamp } from './array';
 import { layerLfoSchema } from '../types/soundConfig';
 
 describe('clamp', () => {

@@ -3,9 +3,9 @@
  * Verifies component structure and exports
  */
 
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'vitest';
 import { LayerLFOEditor } from './LayerLFOEditor';
-import type { LayerLFOConfig, LayerType } from '../types/soundConfig';
+import type { LayerLFOConfig, Layer } from '../types/soundConfig';
 
 describe('LayerLFOEditor', () => {
   it('should export LayerLFOEditor component', () => {
@@ -22,12 +22,13 @@ describe('LayerLFOEditor', () => {
       sync: 'free',
     };
 
-    const defaultLayer: LayerType = {
+    const defaultLayer: Layer = {
       type: 'oscillator',
       gain: 0.5,
       oscillator: {
         waveform: 'sine',
         frequency: 440,
+        detune: 0,
       },
     };
 

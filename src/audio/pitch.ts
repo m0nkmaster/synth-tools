@@ -19,7 +19,7 @@ export async function detectPitch(file: File): Promise<{ note: string | null; fr
         const wav = await ffmpeg.readFile(outName);
         await ffmpeg.deleteFile(inName).catch(() => {});
         await ffmpeg.deleteFile(outName).catch(() => {});
-        buf = (wav as Uint8Array).buffer;
+        buf = (wav as Uint8Array).buffer as ArrayBuffer;
       } catch {
         // Continue with original
       }

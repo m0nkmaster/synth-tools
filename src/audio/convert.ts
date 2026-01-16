@@ -9,5 +9,5 @@ export async function convertToWav(file: File): Promise<Blob> {
   await ffmpeg.exec(['-i', inputName, '-ar', '44100', '-ac', '1', outputName]);
   const data = await ffmpeg.readFile(outputName);
   
-  return new Blob([data], { type: 'audio/wav' });
+  return new Blob([data as BlobPart], { type: 'audio/wav' });
 }

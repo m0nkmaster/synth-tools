@@ -5,8 +5,7 @@
 
 import React from 'react';
 import { BOUNDS, lfoWaveformEnum, layerLfoTargetEnum, lfoSyncModeEnum } from '../types/soundConfig';
-import type { LayerLFOConfig } from '../types/soundConfig';
-import type { LayerType } from '../types/soundConfig';
+import type { LayerLFOConfig, Layer } from '../types/soundConfig';
 import type { z } from 'zod';
 
 type LfoWaveform = z.infer<typeof lfoWaveformEnum>;
@@ -15,7 +14,7 @@ type LfoSyncMode = z.infer<typeof lfoSyncModeEnum>;
 
 interface LayerLFOEditorProps {
   lfo: LayerLFOConfig;
-  layer: LayerType;
+  layer: Layer;
   onUpdate: (lfo: LayerLFOConfig) => void;
   onRemove: () => void;
   isMobile?: boolean;

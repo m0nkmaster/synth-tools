@@ -343,9 +343,10 @@ describe('Preset Storage Utilities', () => {
                     type: fc.constantFrom('white', 'pink', 'brown'),
                   }), { nil: undefined }),
                   fm: fc.option(fc.record({
-                    carrier: validFloat(20, 20000),
-                    modulator: validFloat(20, 20000),
-                    modulationIndex: validFloat(0, 1000),
+                    ratio: validFloat(0.5, 16),
+                    waveform: fc.constantFrom('sine', 'square', 'sawtooth', 'triangle'),
+                    modulationIndex: validFloat(0, 1),
+                    feedback: validFloat(0, 1),
                   }), { nil: undefined }),
                   karplus: fc.option(fc.record({
                     frequency: validFloat(20, 2000),

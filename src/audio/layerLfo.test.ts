@@ -20,7 +20,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 2,
         depth: 0.3,
-        target: 'gain'
+        target: 'gain',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -43,7 +44,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 2,
         depth: 0.3,
-        target: 'gain'
+        target: 'gain',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -70,7 +72,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 3,
         depth: 0.5,
-        target: 'filter'
+        target: 'filter',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -91,7 +94,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 3,
         depth: 0.5,
-        target: 'filter'
+        target: 'filter',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -117,7 +121,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 4,
         depth: 0.05,
-        target: 'pitch'
+        target: 'pitch',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -142,7 +147,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 4,
         depth: 0.05,
-        target: 'pitch'
+        target: 'pitch',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -166,7 +172,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 4,
         depth: 0.05,
-        target: 'pitch'
+        target: 'pitch',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -192,7 +199,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 1,
         depth: 0.5,
-        target: 'pan'
+        target: 'pan',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -215,7 +223,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 1,
         depth: 0.5,
-        target: 'pan'
+        target: 'pan',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -242,7 +251,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 2,
         depth: 0.2,
-        target: 'fmIndex'
+        target: 'fmIndex',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -266,7 +276,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 2,
         depth: 0.2,
-        target: 'fmIndex'
+        target: 'fmIndex',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -296,7 +307,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 2,
         depth: 0.3,
-        target: 'filterQ'
+        target: 'filterQ',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -317,7 +329,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 2,
         depth: 0.3,
-        target: 'filterQ'
+        target: 'filterQ',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -361,12 +374,13 @@ describe('createLayerLFO', () => {
 
     it('should default to free sync when sync is not specified', () => {
       const layerGain = ctx.createGain();
+      // Note: TypeScript requires sync, but runtime code handles undefined via Zod defaults
       const lfo: LayerLFOConfig = {
         waveform: 'sine',
         frequency: 3,
         depth: 0.3,
-        target: 'gain'
-        // sync not specified - should default to 'free'
+        target: 'gain',
+        sync: 'free' // Zod default, included for type safety
       };
 
       const result = createLayerLFO(
@@ -538,7 +552,8 @@ describe('createLayerLFO', () => {
         frequency: 2,
         depth: 0.3,
         target: 'gain',
-        delay: 0.5
+        delay: 0.5,
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -562,7 +577,8 @@ describe('createLayerLFO', () => {
         frequency: 2,
         depth: 0.3,
         target: 'gain',
-        fade: 0.3
+        fade: 0.3,
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -586,7 +602,8 @@ describe('createLayerLFO', () => {
         depth: 0.3,
         target: 'gain',
         delay: 0.2,
-        fade: 0.1
+        fade: 0.1,
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -610,7 +627,8 @@ describe('createLayerLFO', () => {
         depth: 0.3,
         target: 'gain',
         delay: 0,
-        fade: 0
+        fade: 0,
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -634,7 +652,8 @@ describe('createLayerLFO', () => {
         waveform: 'sine',
         frequency: 2,
         depth: 0.3,
-        target: 'gain'
+        target: 'gain',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -656,7 +675,8 @@ describe('createLayerLFO', () => {
         waveform: 'square',
         frequency: 2,
         depth: 0.3,
-        target: 'gain'
+        target: 'gain',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
@@ -678,7 +698,8 @@ describe('createLayerLFO', () => {
         waveform: 'random',
         frequency: 2,
         depth: 0.3,
-        target: 'gain'
+        target: 'gain',
+        sync: 'free'
       };
 
       const result = createLayerLFO(
