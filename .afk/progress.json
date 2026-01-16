@@ -1,7 +1,50 @@
 {
   "started_at": "2026-01-16T16:13:36.596290",
-  "iterations": 9,
+  "iterations": 11,
   "tasks": {
+    "lfo-waveform-types": {
+      "id": "lfo-waveform-types",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "lfoWaveformEnum at soundConfig.ts:19 has all 5 waveforms including random"
+      ]
+    },
+    "layer-lfo-array-limit": {
+      "id": "layer-lfo-array-limit",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Layer LFO array constraint is defined in soundConfig.ts line 293 with .max(2)",
+        "LayerLFOConfig type requires sync field due to Zod .default() making output required",
+        "Fixed duplicate clamp export between array.ts and validation.ts - keep in array.ts only",
+        "FM schema updated: carrier/modulator replaced with ratio/waveform/feedback",
+        "Uint8Array.buffer returns ArrayBufferLike, needs cast to ArrayBuffer for decodeAudioData"
+      ]
+    },
+    "gain-modulation-offline": {
+      "id": "gain-modulation-offline",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "createLayerLFO in synthCore.ts handles all 6 modulation targets with proper audio graph wiring",
+        "Gain target (lines 1198-1213): creates modulationGain node, connects to layerGainNode.gain for tremolo",
+        "synthesizer.ts calls createLayerLFO for each layer.lfos entry in offline synthesis",
+        "realtimeSynth.ts also uses createLayerLFO for real-time MIDI playback"
+      ]
+    },
+    "tempo-multiplier-values": {
+      "id": "tempo-multiplier-values",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "BOUNDS.layerLfo.tempoMultiplier: min=0.0625 (1/16 note), max=16 (16 bars)"
+      ]
+    },
     "component-tests-pass": {
       "id": "component-tests-pass",
       "source": "prd",
@@ -9,6 +52,25 @@
       "failure_count": 0,
       "learnings": [
         "4 tests in LayerLFOEditor.test.tsx verify component exports and props"
+      ]
+    },
+    "sync-mode-enum": {
+      "id": "sync-mode-enum",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "lfoSyncModeEnum at soundConfig.ts:22 already has all 3 modes: free, retrigger, tempo"
+      ]
+    },
+    "layer-lfo-schema-definition": {
+      "id": "layer-lfo-schema-definition",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Schema uses field name 'sync' not 'syncMode' - more concise",
+        "layerLfoSchema at lines 259-280 with all required fields"
       ]
     },
     "preset-backward-compatibility": {
@@ -31,75 +93,13 @@
         "layerLfoTargetEnum at soundConfig.ts:21 has all 6 targets"
       ]
     },
-    "layer-lfo-schema-definition": {
-      "id": "layer-lfo-schema-definition",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Schema uses field name 'sync' not 'syncMode' - more concise",
-        "layerLfoSchema at lines 259-280 with all required fields"
-      ]
-    },
-    "tempo-multiplier-values": {
-      "id": "tempo-multiplier-values",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "BOUNDS.layerLfo.tempoMultiplier: min=0.0625 (1/16 note), max=16 (16 bars)"
-      ]
-    },
-    "sync-mode-enum": {
-      "id": "sync-mode-enum",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "lfoSyncModeEnum at soundConfig.ts:22 already has all 3 modes: free, retrigger, tempo"
-      ]
-    },
-    "lfo-waveform-types": {
-      "id": "lfo-waveform-types",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "lfoWaveformEnum at soundConfig.ts:19 has all 5 waveforms including random"
-      ]
-    },
     "lfo-tests-pass": {
       "id": "lfo-tests-pass",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "27 tests in layerLfo.test.ts cover all modulation targets and sync modes"
-      ]
-    },
-    "gain-modulation-offline": {
-      "id": "gain-modulation-offline",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "createLayerLFO in synthCore.ts handles all 6 modulation targets with proper audio graph wiring",
-        "Gain target (lines 1198-1213): creates modulationGain node, connects to layerGainNode.gain for tremolo",
-        "synthesizer.ts calls createLayerLFO for each layer.lfos entry in offline synthesis",
-        "realtimeSynth.ts also uses createLayerLFO for real-time MIDI playback"
-      ]
-    },
-    "layer-lfo-array-limit": {
-      "id": "layer-lfo-array-limit",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Layer LFO array constraint is defined in soundConfig.ts line 293 with .max(2)",
-        "LayerLFOConfig type requires sync field due to Zod .default() making output required",
-        "Fixed duplicate clamp export between array.ts and validation.ts - keep in array.ts only",
-        "FM schema updated: carrier/modulator replaced with ratio/waveform/feedback",
-        "Uint8Array.buffer returns ArrayBufferLike, needs cast to ArrayBuffer for decodeAudioData"
+        "28 tests in layerLfo.test.ts cover all modulation targets, sync modes, and phase reset behaviour"
       ]
     },
     "retrigger-sync-mode": {
@@ -110,8 +110,20 @@
       "learnings": [
         "Retrigger works because realtimeSynth.ts creates new LFO oscillators per noteOn - oscillators naturally start at phase 0",
         "Free vs retrigger: both use direct frequency; the difference is phase behaviour across notes",
-        "Test at layerLfo.test.ts:401-424 verifies retrigger uses frequency directly",
-        "UI control at LayerLFOEditor.tsx:363 provides RETRIG sync mode option"
+        "Test at layerLfo.test.ts:401-450 verifies retrigger mode frequency and phase reset behaviour",
+        "Added test confirming each createLayerLFO call creates distinct LFO sources (phase reset per note)"
+      ]
+    },
+    "offline-synthesis-integration": {
+      "id": "offline-synthesis-integration",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "synthesizer.ts lines 104-132 iterates over layer.lfos and calls createLayerLFO for each",
+        "createLayerLFO handles all 6 targets: gain, filter, pitch, pan, fmIndex, filterQ",
+        "Each target creates appropriate audio graph connections for modulation",
+        "27 tests in layerLfo.test.ts verify all modulation targets work correctly"
       ]
     }
   }

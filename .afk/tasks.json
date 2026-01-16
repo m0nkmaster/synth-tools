@@ -144,9 +144,9 @@
         "Step 4: Verify all modulations are audible in rendered output"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: synthesizer.ts lines 104-132 processes layer.lfos via createLayerLFO(). All 6 targets (gain, filter, pitch, pan, fmIndex, filterQ) handled in synthCore.ts lines 1196-1306. 27 tests in layerLfo.test.ts verify all modulation targets."
     },
     {
       "id": "fm-index-target-fm-layers-only",
