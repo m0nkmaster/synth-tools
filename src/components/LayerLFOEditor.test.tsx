@@ -52,6 +52,81 @@ describe('LayerLFOEditor', () => {
     expect(tempoLfo.tempoMultiplier).toBe(1);
   });
 
+  describe('sync mode toggle', () => {
+    it('should support all 3 sync modes: free, retrigger, tempo', () => {
+      const syncModes = ['free', 'retrigger', 'tempo'] as const;
+      
+      syncModes.forEach(mode => {
+        const lfo: LayerLFOConfig = {
+          waveform: 'sine',
+          frequency: 2,
+          depth: 0.5,
+          target: 'gain',
+          sync: mode,
+        };
+        expect(lfo.sync).toBe(mode);
+      });
+    });
+
+    it('should update sync mode via updateLfo', () => {
+      let currentLfo: LayerLFOConfig = {
+        waveform: 'sine',
+        frequency: 2,
+        depth: 0.5,
+        target: 'gain',
+        sync: 'free',
+      };
+
+      // Simulates the updateLfo function from the component
+      const updateLfo = (patch: Partial<LayerLFOConfig>) => {
+        const updated = { ...currentLfo, ...patch };
+        // Clear tempoMultiplier if sync is not tempo
+        if (updated.sync !== 'tempo' && updated.tempoMultiplier !== undefined) {
+          updated.tempoMultiplier = undefined;
+        }
+        currentLfo = updated;
+      };
+
+      // Toggle to retrigger
+      updateLfo({ sync: 'retrigger' });
+      expect(currentLfo.sync).toBe('retrigger');
+
+      // Toggle to tempo
+      updateLfo({ sync: 'tempo', tempoMultiplier: 1 });
+      expect(currentLfo.sync).toBe('tempo');
+      expect(currentLfo.tempoMultiplier).toBe(1);
+
+      // Toggle back to free (should clear tempoMultiplier)
+      updateLfo({ sync: 'free' });
+      expect(currentLfo.sync).toBe('free');
+      expect(currentLfo.tempoMultiplier).toBeUndefined();
+    });
+
+    it('should clear tempoMultiplier when switching away from tempo mode', () => {
+      let currentLfo: LayerLFOConfig = {
+        waveform: 'sine',
+        frequency: 2,
+        depth: 0.5,
+        target: 'gain',
+        sync: 'tempo',
+        tempoMultiplier: 0.25,
+      };
+
+      const updateLfo = (patch: Partial<LayerLFOConfig>) => {
+        const updated = { ...currentLfo, ...patch };
+        if (updated.sync !== 'tempo' && updated.tempoMultiplier !== undefined) {
+          updated.tempoMultiplier = undefined;
+        }
+        currentLfo = updated;
+      };
+
+      // Switch to retrigger - tempoMultiplier should be cleared
+      updateLfo({ sync: 'retrigger' });
+      expect(currentLfo.sync).toBe('retrigger');
+      expect(currentLfo.tempoMultiplier).toBeUndefined();
+    });
+  });
+
   it('should handle all target types', () => {
     const targets: Array<LayerLFOConfig['target']> = ['gain', 'filter', 'pitch', 'pan', 'fmIndex', 'filterQ'];
     

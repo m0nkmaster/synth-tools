@@ -1,14 +1,50 @@
 {
   "started_at": "2026-01-16T16:13:36.596290",
-  "iterations": 24,
+  "iterations": 25,
   "tasks": {
-    "modulation-target-enum": {
-      "id": "modulation-target-enum",
+    "tempo-sync-mode": {
+      "id": "tempo-sync-mode",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "layerLfoTargetEnum at soundConfig.ts:21 has all 6 targets"
+        "Tempo sync formula: freq = (bpm/60) / (4*tempoMult) at synthCore.ts:1136-1141",
+        "At 120 BPM with tempoMultiplier 0.25 (quarter note): frequency = 2 Hz, period = 0.5 seconds",
+        "BPM defaults to 120 when not provided (fallback behaviour tested in layerLfo.test.ts:509-536)",
+        "4 unit tests cover tempo sync calculation at different BPMs and multipliers"
+      ]
+    },
+    "component-tests-pass": {
+      "id": "component-tests-pass",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "4 tests in LayerLFOEditor.test.tsx verify component exports and props"
+      ]
+    },
+    "realtime-synthesis-integration": {
+      "id": "realtime-synthesis-integration",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "realtimeSynth.ts already had layer LFO integration via createLayerLFO import and processing loop at lines 257-285",
+        "LFO sources tracked in lfoSources array (line 272), properly stopped on note release (lines 405-411)",
+        "Pan target's outputNode handled correctly for proper signal chain reconnection",
+        "Real-time and offline synthesis share the same createLayerLFO function ensuring consistent behaviour"
+      ]
+    },
+    "remove-lfo-button": {
+      "id": "remove-lfo-button",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Remove button (×) at LayerLFOEditor.tsx:280-296 calls onRemove prop wired from parent",
+        "SynthesizerUI.tsx:596-599 removeLfo function filters by index using lfos.filter((_, i) => i !== lfoIndex)",
+        "When all LFOs removed, sets lfos to undefined instead of empty array to keep config clean",
+        "Tests in LayerLFOEditor.test.tsx verify removal of first LFO (leaving second) and last remaining LFO"
       ]
     },
     "filter-modulation-offline": {
@@ -31,102 +67,13 @@
         "BOUNDS.layerLfo.tempoMultiplier: min=0.0625 (1/16 note), max=16 (16 bars)"
       ]
     },
-    "offline-synthesis-integration": {
-      "id": "offline-synthesis-integration",
+    "modulation-target-enum": {
+      "id": "modulation-target-enum",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "synthesizer.ts processes layer.lfos BEFORE connecting chain to layerGain for proper node insertion",
-        "Pan LFO creates panner that must be inserted in signal chain - connect chain → panner → layerGain",
-        "Added 11 integration tests in synthesizer.test.ts verifying all 6 LFO targets in offline synthesis",
-        "Use 'pan' in check instead of instanceof StereoPannerNode for test environment compatibility",
-        "28 tests in layerLfo.test.ts verify all modulation targets work correctly"
-      ]
-    },
-    "pitch-modulation-offline": {
-      "id": "pitch-modulation-offline",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Pitch modulation in synthCore.ts:1230-1247 modulates oscillator detune parameter in cents",
-        "depth 1 = 100 cents = 1 semitone for subtle vibrato control",
-        "Only OscillatorNodes with detune AudioParam get modulated (bufferSource excluded)",
-        "Unit tests in layerLfo.test.ts:115-189, integration test in synthesizer.test.ts:517-537"
-      ]
-    },
-    "realtime-synthesis-integration": {
-      "id": "realtime-synthesis-integration",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "realtimeSynth.ts already had layer LFO integration via createLayerLFO import and processing loop at lines 257-285",
-        "LFO sources tracked in lfoSources array (line 272), properly stopped on note release (lines 405-411)",
-        "Pan target's outputNode handled correctly for proper signal chain reconnection",
-        "Real-time and offline synthesis share the same createLayerLFO function ensuring consistent behaviour"
-      ]
-    },
-    "layer-lfo-array-limit": {
-      "id": "layer-lfo-array-limit",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Layer LFO array constraint is defined in soundConfig.ts line 293 with .max(2)",
-        "LayerLFOConfig type requires sync field due to Zod .default() making output required",
-        "Fixed duplicate clamp export between array.ts and validation.ts - keep in array.ts only",
-        "FM schema updated: carrier/modulator replaced with ratio/waveform/feedback",
-        "Uint8Array.buffer returns ArrayBufferLike, needs cast to ArrayBuffer for decodeAudioData"
-      ]
-    },
-    "remove-lfo-button": {
-      "id": "remove-lfo-button",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Remove button (×) at LayerLFOEditor.tsx:280-296 calls onRemove prop wired from parent",
-        "SynthesizerUI.tsx:596-599 removeLfo function filters by index using lfos.filter((_, i) => i !== lfoIndex)",
-        "When all LFOs removed, sets lfos to undefined instead of empty array to keep config clean",
-        "Tests in LayerLFOEditor.test.tsx verify removal of first LFO (leaving second) and last remaining LFO"
-      ]
-    },
-    "preset-backward-compatibility": {
-      "id": "preset-backward-compatibility",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Backward compatibility ensured via optional lfos field: z.array(layerLfoSchema).max(2).optional()",
-        "42 validation tests verify all example presets (with/without lfos) load correctly",
-        "Tests in validation.test.ts explicitly test configs without lfos, pan, and bpm"
-      ]
-    },
-    "tempo-sync-mode": {
-      "id": "tempo-sync-mode",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Tempo sync formula: freq = (bpm/60) / (4*tempoMult) at synthCore.ts:1136-1141",
-        "At 120 BPM with tempoMultiplier 0.25 (quarter note): frequency = 2 Hz, period = 0.5 seconds",
-        "BPM defaults to 120 when not provided (fallback behaviour tested in layerLfo.test.ts:509-536)",
-        "4 unit tests cover tempo sync calculation at different BPMs and multipliers"
-      ]
-    },
-    "fm-index-modulation-offline": {
-      "id": "fm-index-modulation-offline",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "FM layers return FMLayerResult with modulationOutput (synthCore.ts:170-241) containing the modulation gain node",
-        "isFMLayerResult() type guard checks for isFM: true property to identify FM layer results",
-        "synthesizer.ts line 115 passes result.modulationOutput to createLayerLFO for FM layers",
-        "fmIndex target modulates fmModulationOutput.gain with LFO signal scaled by depth (synthCore.ts:1271-1286)",
-        "Unit tests verify connection and null handling; integration test confirms end-to-end FM index modulation"
+        "layerLfoTargetEnum at soundConfig.ts:21 has all 6 targets"
       ]
     },
     "retrigger-sync-mode": {
@@ -139,27 +86,6 @@
         "Free vs retrigger: both use direct frequency; the difference is phase behaviour across notes",
         "Test at layerLfo.test.ts:401-450 verifies retrigger mode frequency and phase reset behaviour",
         "Added test confirming each createLayerLFO call creates distinct LFO sources (phase reset per note)"
-      ]
-    },
-    "sync-mode-enum": {
-      "id": "sync-mode-enum",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "lfoSyncModeEnum at soundConfig.ts:22 already has all 3 modes: free, retrigger, tempo"
-      ]
-    },
-    "gain-modulation-offline": {
-      "id": "gain-modulation-offline",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "createLayerLFO in synthCore.ts handles all 6 modulation targets with proper audio graph wiring",
-        "Gain target (lines 1198-1213): creates modulationGain node, connects to layerGainNode.gain for tremolo",
-        "synthesizer.ts calls createLayerLFO for each layer.lfos entry in offline synthesis",
-        "realtimeSynth.ts also uses createLayerLFO for real-time MIDI playback"
       ]
     },
     "filter-q-modulation-offline": {
@@ -183,6 +109,25 @@
         "Two layers of protection: UI hides option + schema validation rejects invalid configs"
       ]
     },
+    "layer-lfo-schema-definition": {
+      "id": "layer-lfo-schema-definition",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Schema uses field name 'sync' not 'syncMode' - more concise",
+        "layerLfoSchema at lines 259-280 with all required fields"
+      ]
+    },
+    "lfo-tests-pass": {
+      "id": "lfo-tests-pass",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "28 tests in layerLfo.test.ts cover all modulation targets, sync modes, and phase reset behaviour"
+      ]
+    },
     "lfo-waveform-types": {
       "id": "lfo-waveform-types",
       "source": "prd",
@@ -190,6 +135,111 @@
       "failure_count": 0,
       "learnings": [
         "lfoWaveformEnum at soundConfig.ts:19 has all 5 waveforms including random"
+      ]
+    },
+    "sync-mode-enum": {
+      "id": "sync-mode-enum",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "lfoSyncModeEnum at soundConfig.ts:22 already has all 3 modes: free, retrigger, tempo"
+      ]
+    },
+    "preset-lfo-persistence": {
+      "id": "preset-lfo-persistence",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Preset storage uses JSON.stringify/parse which preserves all LFO properties by design",
+        "Layer lfos field is optional in schema (line 293: z.array(layerLfoSchema).max(2).optional())",
+        "Added 3 tests in presets.test.ts: full config round-trip, empty/undefined handling, all parameter types"
+      ]
+    },
+    "fm-index-modulation-offline": {
+      "id": "fm-index-modulation-offline",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "FM layers return FMLayerResult with modulationOutput (synthCore.ts:170-241) containing the modulation gain node",
+        "isFMLayerResult() type guard checks for isFM: true property to identify FM layer results",
+        "synthesizer.ts line 115 passes result.modulationOutput to createLayerLFO for FM layers",
+        "fmIndex target modulates fmModulationOutput.gain with LFO signal scaled by depth (synthCore.ts:1271-1286)",
+        "Unit tests verify connection and null handling; integration test confirms end-to-end FM index modulation"
+      ]
+    },
+    "offline-synthesis-integration": {
+      "id": "offline-synthesis-integration",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "synthesizer.ts processes layer.lfos BEFORE connecting chain to layerGain for proper node insertion",
+        "Pan LFO creates panner that must be inserted in signal chain - connect chain → panner → layerGain",
+        "Added 11 integration tests in synthesizer.test.ts verifying all 6 LFO targets in offline synthesis",
+        "Use 'pan' in check instead of instanceof StereoPannerNode for test environment compatibility",
+        "28 tests in layerLfo.test.ts verify all modulation targets work correctly"
+      ]
+    },
+    "pan-modulation-offline": {
+      "id": "pan-modulation-offline",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Pan target at synthCore.ts:1269-1280 creates StereoPanner and modulates pan AudioParam with LFO",
+        "synthesizer.ts:120-130 handles outputNode from LFO result - inserts panner in signal chain before layerGain",
+        "If layer already has pan setting, existing layerPanner is reused; otherwise new panner created",
+        "Unit test at layerLfo.test.ts:193-243, integration tests at synthesizer.test.ts:539-559 and 720-748 verify pan LFO"
+      ]
+    },
+    "gain-modulation-offline": {
+      "id": "gain-modulation-offline",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "createLayerLFO in synthCore.ts handles all 6 modulation targets with proper audio graph wiring",
+        "Gain target (lines 1198-1213): creates modulationGain node, connects to layerGainNode.gain for tremolo",
+        "synthesizer.ts calls createLayerLFO for each layer.lfos entry in offline synthesis",
+        "realtimeSynth.ts also uses createLayerLFO for real-time MIDI playback"
+      ]
+    },
+    "target-dropdown-context-aware": {
+      "id": "target-dropdown-context-aware",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Standard targets (gain, filter, pitch, pan, filterQ) always shown for all layer types",
+        "fmIndex target added to dropdown only when layer.type === 'fm'",
+        "5 tests in LayerLFOEditor.test.tsx verify context-aware target dropdown behaviour"
+      ]
+    },
+    "layer-lfo-array-limit": {
+      "id": "layer-lfo-array-limit",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Layer LFO array constraint is defined in soundConfig.ts line 293 with .max(2)",
+        "LayerLFOConfig type requires sync field due to Zod .default() making output required",
+        "Fixed duplicate clamp export between array.ts and validation.ts - keep in array.ts only",
+        "FM schema updated: carrier/modulator replaced with ratio/waveform/feedback",
+        "Uint8Array.buffer returns ArrayBufferLike, needs cast to ArrayBuffer for decodeAudioData"
+      ]
+    },
+    "preset-backward-compatibility": {
+      "id": "preset-backward-compatibility",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Backward compatibility ensured via optional lfos field: z.array(layerLfoSchema).max(2).optional()",
+        "42 validation tests verify all example presets (with/without lfos) load correctly",
+        "Tests in validation.test.ts explicitly test configs without lfos, pan, and bpm"
       ]
     },
     "free-sync-mode": {
@@ -206,66 +256,16 @@
         "8 new tests verify persistent LFO creation, tempo sync, and multi-voice connection"
       ]
     },
-    "preset-lfo-persistence": {
-      "id": "preset-lfo-persistence",
+    "pitch-modulation-offline": {
+      "id": "pitch-modulation-offline",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "Preset storage uses JSON.stringify/parse which preserves all LFO properties by design",
-        "Layer lfos field is optional in schema (line 293: z.array(layerLfoSchema).max(2).optional())",
-        "Added 3 tests in presets.test.ts: full config round-trip, empty/undefined handling, all parameter types"
-      ]
-    },
-    "pan-modulation-offline": {
-      "id": "pan-modulation-offline",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Pan target at synthCore.ts:1269-1280 creates StereoPanner and modulates pan AudioParam with LFO",
-        "synthesizer.ts:120-130 handles outputNode from LFO result - inserts panner in signal chain before layerGain",
-        "If layer already has pan setting, existing layerPanner is reused; otherwise new panner created",
-        "Unit test at layerLfo.test.ts:193-243, integration tests at synthesizer.test.ts:539-559 and 720-748 verify pan LFO"
-      ]
-    },
-    "layer-lfo-schema-definition": {
-      "id": "layer-lfo-schema-definition",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Schema uses field name 'sync' not 'syncMode' - more concise",
-        "layerLfoSchema at lines 259-280 with all required fields"
-      ]
-    },
-    "component-tests-pass": {
-      "id": "component-tests-pass",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "4 tests in LayerLFOEditor.test.tsx verify component exports and props"
-      ]
-    },
-    "lfo-tests-pass": {
-      "id": "lfo-tests-pass",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "28 tests in layerLfo.test.ts cover all modulation targets, sync modes, and phase reset behaviour"
-      ]
-    },
-    "target-dropdown-context-aware": {
-      "id": "target-dropdown-context-aware",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Standard targets (gain, filter, pitch, pan, filterQ) always shown for all layer types",
-        "fmIndex target added to dropdown only when layer.type === 'fm'",
-        "5 tests in LayerLFOEditor.test.tsx verify context-aware target dropdown behaviour"
+        "Pitch modulation in synthCore.ts:1230-1247 modulates oscillator detune parameter in cents",
+        "depth 1 = 100 cents = 1 semitone for subtle vibrato control",
+        "Only OscillatorNodes with detune AudioParam get modulated (bufferSource excluded)",
+        "Unit tests in layerLfo.test.ts:115-189, integration test in synthesizer.test.ts:517-537"
       ]
     }
   }
