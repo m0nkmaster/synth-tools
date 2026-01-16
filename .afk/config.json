@@ -1,54 +1,57 @@
 {
   "sources": [
     {
-      "type": "beads",
-      "labels": []
+      "type": "beads"
     },
     {
-      "type": "json",
-      "path": ".afk/prd.json",
-      "labels": []
+      "type": "github",
+      "repo": ""
     }
   ],
   "feedback_loops": {
-    "lint": "bun run lint",
-    "test": "bun test",
-    "build": "bun run build",
-    "custom": {}
+    "types": "npm run typecheck",
+    "lint": "npm run lint",
+    "test": "npm run test",
+    "build": "npm run build"
   },
   "limits": {
-    "max_iterations": 20,
-    "max_task_failures": 3,
-    "timeout_minutes": 30
+    "max_iterations": 200,
+    "max_task_failures": 50,
+    "timeout_minutes": 120
   },
   "output": {
-    "default": "clipboard",
+    "default": "stdout",
     "file_path": ".afk/prompt.md"
   },
   "ai_cli": {
     "command": "agent",
     "args": [
-      "--force",
-      "-p"
-    ]
+      "-p",
+      "--force"
+    ],
+    "output_format": "stream-json",
+    "stream_partial": false
   },
   "prompt": {
-    "template": "default",
-    "context_files": [
-      "AGENTS.md",
-      "README.md"
-    ],
-    "instructions": []
+    "template": "default"
   },
   "git": {
     "auto_commit": true,
-    "auto_branch": false,
-    "branch_prefix": "afk/",
     "commit_message_template": "afk: {task_id} - {message}"
   },
   "archive": {
     "enabled": true,
-    "directory": ".afk/archive",
-    "on_branch_change": true
+    "directory": ".afk/archive"
+  },
+  "feedback": {
+    "enabled": true,
+    "mode": "full",
+    "show_files": true,
+    "show_metrics": true,
+    "show_mascot": true,
+    "refresh_rate": 0.1,
+    "max_output_lines": 500,
+    "active_threshold_secs": 2,
+    "thinking_threshold_secs": 10
   }
 }

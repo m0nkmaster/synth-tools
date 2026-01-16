@@ -1,20 +1,7 @@
 {
   "started_at": "2026-01-16T16:13:36.596290",
-  "iterations": 14,
+  "iterations": 15,
   "tasks": {
-    "offline-synthesis-integration": {
-      "id": "offline-synthesis-integration",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "synthesizer.ts processes layer.lfos BEFORE connecting chain to layerGain for proper node insertion",
-        "Pan LFO creates panner that must be inserted in signal chain - connect chain → panner → layerGain",
-        "Added 11 integration tests in synthesizer.test.ts verifying all 6 LFO targets in offline synthesis",
-        "Use 'pan' in check instead of instanceof StereoPannerNode for test environment compatibility",
-        "28 tests in layerLfo.test.ts verify all modulation targets work correctly"
-      ]
-    },
     "tempo-multiplier-values": {
       "id": "tempo-multiplier-values",
       "source": "prd",
@@ -37,69 +24,6 @@
         "Uint8Array.buffer returns ArrayBufferLike, needs cast to ArrayBuffer for decodeAudioData"
       ]
     },
-    "component-tests-pass": {
-      "id": "component-tests-pass",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "4 tests in LayerLFOEditor.test.tsx verify component exports and props"
-      ]
-    },
-    "gain-modulation-offline": {
-      "id": "gain-modulation-offline",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "createLayerLFO in synthCore.ts handles all 6 modulation targets with proper audio graph wiring",
-        "Gain target (lines 1198-1213): creates modulationGain node, connects to layerGainNode.gain for tremolo",
-        "synthesizer.ts calls createLayerLFO for each layer.lfos entry in offline synthesis",
-        "realtimeSynth.ts also uses createLayerLFO for real-time MIDI playback"
-      ]
-    },
-    "fm-index-target-fm-layers-only": {
-      "id": "fm-index-target-fm-layers-only",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "LayerLFOEditor.tsx lines 253-255: availableTargets only includes fmIndex when layer.type === 'fm'",
-        "Schema validation in soundConfig.ts lines 294-308 has refine() that rejects fmIndex on non-FM layers",
-        "Two layers of protection: UI hides option + schema validation rejects invalid configs"
-      ]
-    },
-    "layer-lfo-schema-definition": {
-      "id": "layer-lfo-schema-definition",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Schema uses field name 'sync' not 'syncMode' - more concise",
-        "layerLfoSchema at lines 259-280 with all required fields"
-      ]
-    },
-    "lfo-tests-pass": {
-      "id": "lfo-tests-pass",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "28 tests in layerLfo.test.ts cover all modulation targets, sync modes, and phase reset behaviour"
-      ]
-    },
-    "retrigger-sync-mode": {
-      "id": "retrigger-sync-mode",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "Retrigger works because realtimeSynth.ts creates new LFO oscillators per noteOn - oscillators naturally start at phase 0",
-        "Free vs retrigger: both use direct frequency; the difference is phase behaviour across notes",
-        "Test at layerLfo.test.ts:401-450 verifies retrigger mode frequency and phase reset behaviour",
-        "Added test confirming each createLayerLFO call creates distinct LFO sources (phase reset per note)"
-      ]
-    },
     "preset-backward-compatibility": {
       "id": "preset-backward-compatibility",
       "source": "prd",
@@ -118,6 +42,17 @@
       "failure_count": 0,
       "learnings": [
         "lfoSyncModeEnum at soundConfig.ts:22 already has all 3 modes: free, retrigger, tempo"
+      ]
+    },
+    "fm-index-target-fm-layers-only": {
+      "id": "fm-index-target-fm-layers-only",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "LayerLFOEditor.tsx lines 253-255: availableTargets only includes fmIndex when layer.type === 'fm'",
+        "Schema validation in soundConfig.ts lines 294-308 has refine() that rejects fmIndex on non-FM layers",
+        "Two layers of protection: UI hides option + schema validation rejects invalid configs"
       ]
     },
     "lfo-waveform-types": {
@@ -146,6 +81,83 @@
       "learnings": [
         "filterQ modulation in synthCore.ts:1288-1300 scales LFO by baseQ * depth for proportional resonance modulation",
         "Integration test in synthesizer.test.ts:565-582 verifies filterQ works with layer filter in offline rendering"
+      ]
+    },
+    "lfo-tests-pass": {
+      "id": "lfo-tests-pass",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "28 tests in layerLfo.test.ts cover all modulation targets, sync modes, and phase reset behaviour"
+      ]
+    },
+    "retrigger-sync-mode": {
+      "id": "retrigger-sync-mode",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Retrigger works because realtimeSynth.ts creates new LFO oscillators per noteOn - oscillators naturally start at phase 0",
+        "Free vs retrigger: both use direct frequency; the difference is phase behaviour across notes",
+        "Test at layerLfo.test.ts:401-450 verifies retrigger mode frequency and phase reset behaviour",
+        "Added test confirming each createLayerLFO call creates distinct LFO sources (phase reset per note)"
+      ]
+    },
+    "offline-synthesis-integration": {
+      "id": "offline-synthesis-integration",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "synthesizer.ts processes layer.lfos BEFORE connecting chain to layerGain for proper node insertion",
+        "Pan LFO creates panner that must be inserted in signal chain - connect chain → panner → layerGain",
+        "Added 11 integration tests in synthesizer.test.ts verifying all 6 LFO targets in offline synthesis",
+        "Use 'pan' in check instead of instanceof StereoPannerNode for test environment compatibility",
+        "28 tests in layerLfo.test.ts verify all modulation targets work correctly"
+      ]
+    },
+    "layer-lfo-schema-definition": {
+      "id": "layer-lfo-schema-definition",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Schema uses field name 'sync' not 'syncMode' - more concise",
+        "layerLfoSchema at lines 259-280 with all required fields"
+      ]
+    },
+    "component-tests-pass": {
+      "id": "component-tests-pass",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "4 tests in LayerLFOEditor.test.tsx verify component exports and props"
+      ]
+    },
+    "gain-modulation-offline": {
+      "id": "gain-modulation-offline",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "createLayerLFO in synthCore.ts handles all 6 modulation targets with proper audio graph wiring",
+        "Gain target (lines 1198-1213): creates modulationGain node, connects to layerGainNode.gain for tremolo",
+        "synthesizer.ts calls createLayerLFO for each layer.lfos entry in offline synthesis",
+        "realtimeSynth.ts also uses createLayerLFO for real-time MIDI playback"
+      ]
+    },
+    "realtime-synthesis-integration": {
+      "id": "realtime-synthesis-integration",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "realtimeSynth.ts already had layer LFO integration via createLayerLFO import and processing loop at lines 257-285",
+        "LFO sources tracked in lfoSources array (line 272), properly stopped on note release (lines 405-411)",
+        "Pan target's outputNode handled correctly for proper signal chain reconnection",
+        "Real-time and offline synthesis share the same createLayerLFO function ensuring consistent behaviour"
       ]
     }
   }

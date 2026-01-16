@@ -205,9 +205,9 @@
         "Step 4: Play notes and verify LFO modulations are audible in real-time"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: realtimeSynth.ts uses createLayerLFO (line 15 import, lines 257-285 processing). LFO sources tracked for cleanup (line 272), stopped on release (lines 405-411). Handles all 6 targets via shared synthCore.createLayerLFO function."
     },
     {
       "id": "filter-modulation-offline",
