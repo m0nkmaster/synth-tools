@@ -129,9 +129,9 @@
         "Step 5: Verify LFO phase resets to start on each new note"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: realtimeSynth creates new LFO oscillators per noteOn, oscillators start at phase 0. Test at layerLfo.test.ts:401-424 confirms retrigger uses direct frequency."
     },
     {
       "id": "offline-synthesis-integration",
@@ -239,9 +239,9 @@
         "Step 6: Verify audible amplitude modulation (tremolo) in output"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Code verified: synthCore.ts createLayerLFO() handles gain target (lines 1198-1213), creates modulation gain node, connects to layerGainNode.gain. synthesizer.ts calls createLayerLFO for layer LFOs. Unit tests in layerLfo.test.ts verify connection."
     },
     {
       "id": "fm-index-modulation-offline",

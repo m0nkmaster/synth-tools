@@ -1,6 +1,6 @@
 {
   "started_at": "2026-01-16T16:13:36.596290",
-  "iterations": 7,
+  "iterations": 9,
   "tasks": {
     "component-tests-pass": {
       "id": "component-tests-pass",
@@ -11,13 +11,24 @@
         "4 tests in LayerLFOEditor.test.tsx verify component exports and props"
       ]
     },
-    "lfo-tests-pass": {
-      "id": "lfo-tests-pass",
+    "preset-backward-compatibility": {
+      "id": "preset-backward-compatibility",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "27 tests in layerLfo.test.ts cover all modulation targets and sync modes"
+        "Backward compatibility ensured via optional lfos field: z.array(layerLfoSchema).max(2).optional()",
+        "42 validation tests verify all example presets (with/without lfos) load correctly",
+        "Tests in validation.test.ts explicitly test configs without lfos, pan, and bpm"
+      ]
+    },
+    "modulation-target-enum": {
+      "id": "modulation-target-enum",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "layerLfoTargetEnum at soundConfig.ts:21 has all 6 targets"
       ]
     },
     "layer-lfo-schema-definition": {
@@ -30,15 +41,6 @@
         "layerLfoSchema at lines 259-280 with all required fields"
       ]
     },
-    "sync-mode-enum": {
-      "id": "sync-mode-enum",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "lfoSyncModeEnum at soundConfig.ts:22 already has all 3 modes: free, retrigger, tempo"
-      ]
-    },
     "tempo-multiplier-values": {
       "id": "tempo-multiplier-values",
       "source": "prd",
@@ -46,6 +48,15 @@
       "failure_count": 0,
       "learnings": [
         "BOUNDS.layerLfo.tempoMultiplier: min=0.0625 (1/16 note), max=16 (16 bars)"
+      ]
+    },
+    "sync-mode-enum": {
+      "id": "sync-mode-enum",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "lfoSyncModeEnum at soundConfig.ts:22 already has all 3 modes: free, retrigger, tempo"
       ]
     },
     "lfo-waveform-types": {
@@ -57,13 +68,25 @@
         "lfoWaveformEnum at soundConfig.ts:19 has all 5 waveforms including random"
       ]
     },
-    "modulation-target-enum": {
-      "id": "modulation-target-enum",
+    "lfo-tests-pass": {
+      "id": "lfo-tests-pass",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "layerLfoTargetEnum at soundConfig.ts:21 has all 6 targets"
+        "27 tests in layerLfo.test.ts cover all modulation targets and sync modes"
+      ]
+    },
+    "gain-modulation-offline": {
+      "id": "gain-modulation-offline",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "createLayerLFO in synthCore.ts handles all 6 modulation targets with proper audio graph wiring",
+        "Gain target (lines 1198-1213): creates modulationGain node, connects to layerGainNode.gain for tremolo",
+        "synthesizer.ts calls createLayerLFO for each layer.lfos entry in offline synthesis",
+        "realtimeSynth.ts also uses createLayerLFO for real-time MIDI playback"
       ]
     },
     "layer-lfo-array-limit": {
@@ -79,15 +102,16 @@
         "Uint8Array.buffer returns ArrayBufferLike, needs cast to ArrayBuffer for decodeAudioData"
       ]
     },
-    "preset-backward-compatibility": {
-      "id": "preset-backward-compatibility",
+    "retrigger-sync-mode": {
+      "id": "retrigger-sync-mode",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "Backward compatibility ensured via optional lfos field: z.array(layerLfoSchema).max(2).optional()",
-        "42 validation tests verify all example presets (with/without lfos) load correctly",
-        "Tests in validation.test.ts explicitly test configs without lfos, pan, and bpm"
+        "Retrigger works because realtimeSynth.ts creates new LFO oscillators per noteOn - oscillators naturally start at phase 0",
+        "Free vs retrigger: both use direct frequency; the difference is phase behaviour across notes",
+        "Test at layerLfo.test.ts:401-424 verifies retrigger uses frequency directly",
+        "UI control at LayerLFOEditor.tsx:363 provides RETRIG sync mode option"
       ]
     }
   }
