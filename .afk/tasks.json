@@ -479,9 +479,9 @@
         "Step 5: Verify tempo multiplier control appears"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: tempo multiplier selector is only rendered when lfo.sync === 'tempo' in LayerLFOEditor."
     },
     {
       "id": "delay-fade-knobs",
