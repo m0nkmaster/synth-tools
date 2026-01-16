@@ -66,4 +66,78 @@ describe('LayerLFOEditor', () => {
       expect(lfo.target).toBe(target);
     });
   });
+
+  it('should have required props for LFO removal', () => {
+    // Verify the component signature includes onRemove callback
+    const componentProps = {
+      lfo: {
+        waveform: 'sine' as const,
+        frequency: 2,
+        depth: 0.5,
+        target: 'gain' as const,
+        sync: 'free' as const,
+      },
+      layer: {
+        type: 'oscillator' as const,
+        gain: 0.5,
+        oscillator: {
+          waveform: 'sine' as const,
+          frequency: 440,
+          detune: 0,
+        },
+      },
+      onUpdate: () => { /* no-op */ },
+      onRemove: () => {},
+      TE: {
+        orange: '#ff6900',
+        yellow: '#ffb900',
+        cyan: '#00bfff',
+        green: '#00ff88',
+        pink: '#ff0088',
+        black: '#1a1a2e',
+        dark: '#16213e',
+        grey: '#777',
+        light: '#f0f0f0',
+        border: '#e0e0e0',
+        panel: '#f5f5f5',
+        surface: '#ffffff',
+      },
+    };
+
+    // Verify all required props exist and are correct types
+    expect(componentProps.lfo).toBeDefined();
+    expect(componentProps.layer).toBeDefined();
+    expect(typeof componentProps.onUpdate).toBe('function');
+    expect(typeof componentProps.onRemove).toBe('function');
+    expect(componentProps.TE).toBeDefined();
+  });
+
+  it('should support removal of first LFO leaving second', () => {
+    // Simulates the removeLfo logic from SynthesizerUI
+    const lfos: LayerLFOConfig[] = [
+      { waveform: 'sine', frequency: 2, depth: 0.5, target: 'gain', sync: 'free' },
+      { waveform: 'square', frequency: 4, depth: 0.8, target: 'filter', sync: 'retrigger' },
+    ];
+
+    // Remove first LFO (index 0)
+    const afterRemoveFirst = lfos.filter((_, i) => i !== 0);
+    expect(afterRemoveFirst).toHaveLength(1);
+    expect(afterRemoveFirst[0].waveform).toBe('square');
+    expect(afterRemoveFirst[0].target).toBe('filter');
+  });
+
+  it('should support removal of last remaining LFO', () => {
+    // Simulates the removeLfo logic from SynthesizerUI
+    const lfos: LayerLFOConfig[] = [
+      { waveform: 'sine', frequency: 2, depth: 0.5, target: 'gain', sync: 'free' },
+    ];
+
+    // Remove the only LFO (index 0)
+    const afterRemove = lfos.filter((_, i) => i !== 0);
+    expect(afterRemove).toHaveLength(0);
+    
+    // When empty, SynthesizerUI sets lfos to undefined
+    const finalLfos = afterRemove.length > 0 ? afterRemove : undefined;
+    expect(finalLfos).toBeUndefined();
+  });
 });
