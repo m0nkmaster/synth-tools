@@ -99,9 +99,8 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
       layerGain.gain.value = safeValue(layer.gain, 1);
     }
 
-    chain.connect(layerGain);
-    
-    // Process layer LFOs if present
+    // Process layer LFOs if present - must do this BEFORE connecting chain to layerGain
+    // so we can insert nodes (like panner) in the signal path
     if (layer.lfos && layer.lfos.length > 0) {
       for (const lfo of layer.lfos) {
         const lfoResult = createLayerLFO(
@@ -119,17 +118,21 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
         allSources.push(...lfoResult.sources);
         // Handle outputNode if it changes signal routing (most targets return null)
         if (lfoResult.outputNode) {
-          // If LFO returns a new output node (e.g., pan target creates panner), update chain
-          // Only reconnect if it's a different node than what's already in the chain
-          if (lfoResult.outputNode !== chain) {
-            layerGain.disconnect();
-            lfoResult.outputNode.connect(layerGain);
-            chain = lfoResult.outputNode;
-            layerPanner = lfoResult.outputNode instanceof StereoPannerNode ? lfoResult.outputNode : layerPanner;
+          // If LFO returns a new output node (e.g., pan target creates panner), insert it
+          // Connect current chain to the new output node
+          chain.connect(lfoResult.outputNode);
+          // Update chain to point to the new output node for subsequent LFOs
+          chain = lfoResult.outputNode;
+          // Update layerPanner reference if it's a StereoPannerNode (check for 'pan' property)
+          if ('pan' in lfoResult.outputNode) {
+            layerPanner = lfoResult.outputNode as StereoPannerNode;
           }
         }
       }
     }
+    
+    // Connect the final chain to layerGain
+    chain.connect(layerGain);
     
     layerResults.push({ layerIndex: i, result, layer, chain, layerGain });
     allSources.push(...result.sources);
