@@ -146,7 +146,7 @@
       "priority": 2,
       "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": "Verified: synthesizer.ts lines 104-132 processes layer.lfos via createLayerLFO(). All 6 targets (gain, filter, pitch, pan, fmIndex, filterQ) handled in synthCore.ts lines 1196-1306. 27 tests in layerLfo.test.ts verify all modulation targets."
+      "notes": "Added 11 integration tests in synthesizer.test.ts verifying all 6 LFO targets work in offline synthesis. Fixed pan LFO routing to insert panner before layerGain in signal chain."
     },
     {
       "id": "fm-index-target-fm-layers-only",
@@ -160,9 +160,9 @@
         "Step 5: Verify 'fmIndex' IS available in target dropdown"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: LayerLFOEditor.tsx lines 253-255 conditionally adds fmIndex to availableTargets only when layer.type === 'fm'. Schema validation in soundConfig.ts also enforces this constraint."
     },
     {
       "id": "component-tests-pass",
