@@ -305,9 +305,9 @@
         "Step 5: Verify LFO completes one cycle every quarter note (0.5 seconds)"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: synthCore.ts:1136-1141 calculates freq = (bpm/60) / (4*tempoMult). At 120 BPM with multiplier 0.25 = 2 Hz = 0.5s period. 4 unit tests in layerLfo.test.ts, integration test in synthesizer.test.ts:670-693."
     },
     {
       "id": "free-sync-mode",
