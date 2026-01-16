@@ -256,9 +256,9 @@
         "Step 6: Verify evolving FM timbre in output"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: synthCore.ts:1271-1286 modulates fmModulationOutput.gain. FM layers return FMLayerResult with modulationOutput which synthesizer.ts passes to createLayerLFO. Unit tests in layerLfo.test.ts:245-297, integration test in synthesizer.test.ts:584-604."
     },
     {
       "id": "pitch-modulation-offline",
