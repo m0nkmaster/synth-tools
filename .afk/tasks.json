@@ -479,9 +479,9 @@
         "Step 5: Verify modulation depth gradually increases over 1 second"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Fade parameter already fully implemented: schema (soundConfig.ts:265), audio engine uses linearRampToValueAtTime (synthCore.ts:1377-1378), UI knob (LayerLFOEditor.tsx:458-461), tests (layerLfo.test.ts 'should apply fade envelope')"
     },
     {
       "id": "add-lfo-button",
