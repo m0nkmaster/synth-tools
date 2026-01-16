@@ -273,9 +273,9 @@
         "Step 6: Verify audible pitch wobble (vibrato) in output"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: synthCore.ts:1230-1247 modulates oscillator detune in cents (depth 1 = 100 cents = 1 semitone). Unit tests in layerLfo.test.ts:115-189 cover pitch target, integration test in synthesizer.test.ts:517-537 verifies offline synthesis."
     },
     {
       "id": "preset-lfo-persistence",
