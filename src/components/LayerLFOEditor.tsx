@@ -197,7 +197,27 @@ function MiniKnob({ value, min, max, onChange, label, color, logarithmic, disabl
 }
 
 // Btn component (copied from SynthesizerUI pattern)
-function Btn({ active, onClick, children, color, small, size = 'small', TE }: { active: boolean; onClick: () => void; children: React.ReactNode; color: string; small?: boolean; size?: 'small' | 'medium' | 'large'; TE: LayerLFOEditorProps['TE'] }) {
+function Btn({
+  active,
+  onClick,
+  children,
+  color,
+  small,
+  size = 'small',
+  ariaLabel,
+  title,
+  TE,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  color: string;
+  small?: boolean;
+  size?: 'small' | 'medium' | 'large';
+  ariaLabel?: string;
+  title?: string;
+  TE: LayerLFOEditorProps['TE'];
+}) {
   const sizes = {
     small: { fontSize: small ? 7 : 8, padding: small ? '2px 4px' : '3px 6px', minWidth: 20 },
     medium: { fontSize: 9, padding: '4px 6px', minWidth: 28 },
@@ -206,7 +226,11 @@ function Btn({ active, onClick, children, color, small, size = 'small', TE }: { 
   const s = sizes[size];
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-pressed={active}
+      aria-label={ariaLabel}
+      title={title}
       style={{
         fontSize: s.fontSize,
         fontWeight: 700,
@@ -243,6 +267,15 @@ export function LayerLFOEditor({ lfo, layer, onUpdate, onRemove, isMobile = fals
   if (layer.type === 'fm') {
     availableTargets.push('fmIndex');
   }
+
+  const waveformIcons: Record<LfoWaveform, string> = {
+    sine: '∿',
+    square: '⊓',
+    sawtooth: '⋰',
+    triangle: '△',
+    random: '◊',
+  };
+  const waveformOrder: LfoWaveform[] = ['sine', 'square', 'sawtooth', 'triangle', 'random'];
 
   // Tempo multiplier options (musical note values)
   const tempoMultiplierOptions = [
@@ -291,7 +324,7 @@ export function LayerLFOEditor({ lfo, layer, onUpdate, onRemove, isMobile = fals
         <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? 6 : 4 }}>
           <span style={{ fontSize: isMobile ? 8 : 6, color: TE.grey, fontWeight: 700, letterSpacing: 0.3 }}>WAVE</span>
           <div style={{ display: 'flex', gap: isMobile ? 6 : 2, flexWrap: 'wrap' }}>
-            {(['sine', 'square', 'sawtooth', 'triangle', 'random'] as const).map(wf => (
+            {waveformOrder.map(wf => (
               <Btn
                 key={wf}
                 active={lfo.waveform === wf}
@@ -299,9 +332,11 @@ export function LayerLFOEditor({ lfo, layer, onUpdate, onRemove, isMobile = fals
                 color={TE.orange}
                 small
                 size={btnSize}
+                ariaLabel={`${wf} waveform`}
+                title={wf}
                 TE={TE}
               >
-                {wf === 'sine' ? '∿' : wf === 'square' ? '⊓' : wf === 'sawtooth' ? '⋰' : wf === 'triangle' ? '△' : '◊'}
+                {waveformIcons[wf]}
               </Btn>
             ))}
           </div>

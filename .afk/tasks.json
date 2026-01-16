@@ -431,9 +431,9 @@
         "Step 4: Click each icon and verify waveform changes"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Updated LayerLFOEditor waveform buttons to use a dedicated icon map, explicit order, and labels for icon switching."
     },
     {
       "id": "frequency-depth-knobs",

@@ -30,7 +30,12 @@
       "--force"
     ],
     "output_format": "stream-json",
-    "stream_partial": false
+    "stream_partial": false,
+    "models": [
+      "opus-4.5-thinking",
+      "gpt-5.2-codex",
+      "composer-1"
+    ]
   },
   "prompt": {
     "template": "default"

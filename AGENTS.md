@@ -19,6 +19,7 @@ Browser-based OP-Z drum pack builder. Converts audio files to OP-Z AIFF format w
 - `bun test` must pass always
 - `bun run lint` before commits
 - `bun run lint:fix` to auto-fix
+- `afk verify` runs `npm run test`; set `CI=1` if vitest stays in watch mode
 
 ### Docs
 - New features → `docs/features/<name>.md`
