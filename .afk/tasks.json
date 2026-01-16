@@ -289,9 +289,9 @@
         "Step 5: Verify all LFO configurations are restored correctly"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Added 3 LFO persistence tests in presets.test.ts verifying: full LFO round-trip, empty/undefined handling, and all parameter types (waveforms, targets, sync modes)"
     },
     {
       "id": "tempo-sync-mode",
