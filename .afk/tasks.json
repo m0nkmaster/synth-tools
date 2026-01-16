@@ -446,9 +446,9 @@
         "Step 4: Verify depth knob exists and is adjustable"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: LayerLFOEditor renders MiniKnob controls for frequency (non-tempo sync) and depth with bounds and drag/input handling."
     },
     {
       "id": "remove-lfo-button",
