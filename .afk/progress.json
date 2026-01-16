@@ -1,14 +1,17 @@
 {
   "started_at": "2026-01-16T16:13:36.596290",
-  "iterations": 15,
+  "iterations": 16,
   "tasks": {
-    "tempo-multiplier-values": {
-      "id": "tempo-multiplier-values",
+    "realtime-synthesis-integration": {
+      "id": "realtime-synthesis-integration",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "BOUNDS.layerLfo.tempoMultiplier: min=0.0625 (1/16 note), max=16 (16 bars)"
+        "realtimeSynth.ts already had layer LFO integration via createLayerLFO import and processing loop at lines 257-285",
+        "LFO sources tracked in lfoSources array (line 272), properly stopped on note release (lines 405-411)",
+        "Pan target's outputNode handled correctly for proper signal chain reconnection",
+        "Real-time and offline synthesis share the same createLayerLFO function ensuring consistent behaviour"
       ]
     },
     "layer-lfo-array-limit": {
@@ -24,24 +27,34 @@
         "Uint8Array.buffer returns ArrayBufferLike, needs cast to ArrayBuffer for decodeAudioData"
       ]
     },
-    "preset-backward-compatibility": {
-      "id": "preset-backward-compatibility",
+    "component-tests-pass": {
+      "id": "component-tests-pass",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "Backward compatibility ensured via optional lfos field: z.array(layerLfoSchema).max(2).optional()",
-        "42 validation tests verify all example presets (with/without lfos) load correctly",
-        "Tests in validation.test.ts explicitly test configs without lfos, pan, and bpm"
+        "4 tests in LayerLFOEditor.test.tsx verify component exports and props"
       ]
     },
-    "sync-mode-enum": {
-      "id": "sync-mode-enum",
+    "gain-modulation-offline": {
+      "id": "gain-modulation-offline",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "lfoSyncModeEnum at soundConfig.ts:22 already has all 3 modes: free, retrigger, tempo"
+        "createLayerLFO in synthCore.ts handles all 6 modulation targets with proper audio graph wiring",
+        "Gain target (lines 1198-1213): creates modulationGain node, connects to layerGainNode.gain for tremolo",
+        "synthesizer.ts calls createLayerLFO for each layer.lfos entry in offline synthesis",
+        "realtimeSynth.ts also uses createLayerLFO for real-time MIDI playback"
+      ]
+    },
+    "lfo-tests-pass": {
+      "id": "lfo-tests-pass",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "28 tests in layerLfo.test.ts cover all modulation targets, sync modes, and phase reset behaviour"
       ]
     },
     "fm-index-target-fm-layers-only": {
@@ -53,43 +66,6 @@
         "LayerLFOEditor.tsx lines 253-255: availableTargets only includes fmIndex when layer.type === 'fm'",
         "Schema validation in soundConfig.ts lines 294-308 has refine() that rejects fmIndex on non-FM layers",
         "Two layers of protection: UI hides option + schema validation rejects invalid configs"
-      ]
-    },
-    "lfo-waveform-types": {
-      "id": "lfo-waveform-types",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "lfoWaveformEnum at soundConfig.ts:19 has all 5 waveforms including random"
-      ]
-    },
-    "modulation-target-enum": {
-      "id": "modulation-target-enum",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "layerLfoTargetEnum at soundConfig.ts:21 has all 6 targets"
-      ]
-    },
-    "filter-q-modulation-offline": {
-      "id": "filter-q-modulation-offline",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "filterQ modulation in synthCore.ts:1288-1300 scales LFO by baseQ * depth for proportional resonance modulation",
-        "Integration test in synthesizer.test.ts:565-582 verifies filterQ works with layer filter in offline rendering"
-      ]
-    },
-    "lfo-tests-pass": {
-      "id": "lfo-tests-pass",
-      "source": "prd",
-      "status": "completed",
-      "failure_count": 0,
-      "learnings": [
-        "28 tests in layerLfo.test.ts cover all modulation targets, sync modes, and phase reset behaviour"
       ]
     },
     "retrigger-sync-mode": {
@@ -117,6 +93,33 @@
         "28 tests in layerLfo.test.ts verify all modulation targets work correctly"
       ]
     },
+    "sync-mode-enum": {
+      "id": "sync-mode-enum",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "lfoSyncModeEnum at soundConfig.ts:22 already has all 3 modes: free, retrigger, tempo"
+      ]
+    },
+    "lfo-waveform-types": {
+      "id": "lfo-waveform-types",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "lfoWaveformEnum at soundConfig.ts:19 has all 5 waveforms including random"
+      ]
+    },
+    "tempo-multiplier-values": {
+      "id": "tempo-multiplier-values",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "BOUNDS.layerLfo.tempoMultiplier: min=0.0625 (1/16 note), max=16 (16 bars)"
+      ]
+    },
     "layer-lfo-schema-definition": {
       "id": "layer-lfo-schema-definition",
       "source": "prd",
@@ -127,37 +130,45 @@
         "layerLfoSchema at lines 259-280 with all required fields"
       ]
     },
-    "component-tests-pass": {
-      "id": "component-tests-pass",
+    "modulation-target-enum": {
+      "id": "modulation-target-enum",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "4 tests in LayerLFOEditor.test.tsx verify component exports and props"
+        "layerLfoTargetEnum at soundConfig.ts:21 has all 6 targets"
       ]
     },
-    "gain-modulation-offline": {
-      "id": "gain-modulation-offline",
+    "preset-backward-compatibility": {
+      "id": "preset-backward-compatibility",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "createLayerLFO in synthCore.ts handles all 6 modulation targets with proper audio graph wiring",
-        "Gain target (lines 1198-1213): creates modulationGain node, connects to layerGainNode.gain for tremolo",
-        "synthesizer.ts calls createLayerLFO for each layer.lfos entry in offline synthesis",
-        "realtimeSynth.ts also uses createLayerLFO for real-time MIDI playback"
+        "Backward compatibility ensured via optional lfos field: z.array(layerLfoSchema).max(2).optional()",
+        "42 validation tests verify all example presets (with/without lfos) load correctly",
+        "Tests in validation.test.ts explicitly test configs without lfos, pan, and bpm"
       ]
     },
-    "realtime-synthesis-integration": {
-      "id": "realtime-synthesis-integration",
+    "filter-q-modulation-offline": {
+      "id": "filter-q-modulation-offline",
       "source": "prd",
       "status": "completed",
       "failure_count": 0,
       "learnings": [
-        "realtimeSynth.ts already had layer LFO integration via createLayerLFO import and processing loop at lines 257-285",
-        "LFO sources tracked in lfoSources array (line 272), properly stopped on note release (lines 405-411)",
-        "Pan target's outputNode handled correctly for proper signal chain reconnection",
-        "Real-time and offline synthesis share the same createLayerLFO function ensuring consistent behaviour"
+        "filterQ modulation in synthCore.ts:1288-1300 scales LFO by baseQ * depth for proportional resonance modulation",
+        "Integration test in synthesizer.test.ts:565-582 verifies filterQ works with layer filter in offline rendering"
+      ]
+    },
+    "filter-modulation-offline": {
+      "id": "filter-modulation-offline",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Filter target in synthCore.ts:1216-1228 modulates layerFilterNode.frequency for wah/auto-wah effect",
+        "Modulation scales by baseFreq * depth to keep modulation proportional to filter's current frequency",
+        "Integration test at synthesizer.test.ts:494-515 verifies filter LFO with lowpass filter in offline synthesis"
       ]
     }
   }
