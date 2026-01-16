@@ -13,9 +13,9 @@
         "Step 3: Verify all 3 modes: free, retrigger, tempo"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: lfoSyncModeEnum on line 22 has all 3 modes"
     },
     {
       "id": "preset-backward-compatibility",
@@ -28,9 +28,9 @@
         "Step 4: Verify all existing parameters are preserved"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified via validation.test.ts: lfos field is optional (.optional()), all example configs validate correctly"
     },
     {
       "id": "lfo-waveform-types",
@@ -42,9 +42,9 @@
         "Step 3: Verify all 5 waveforms are defined: sine, square, sawtooth, triangle, random"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: lfoWaveformEnum on line 19 has all 5 waveforms"
     },
     {
       "id": "layer-lfo-schema-definition",
@@ -57,9 +57,9 @@
         "Step 4: Confirm field types and bounds are appropriate"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: layerLfoSchema at lines 259-280. Field named 'sync' (not syncMode) but functionally complete."
     },
     {
       "id": "lfo-tests-pass",
@@ -71,9 +71,9 @@
         "Step 3: Check test coverage includes modulation targets and sync modes"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: 27 tests pass covering all targets and sync modes"
     },
     {
       "id": "tempo-multiplier-values",
@@ -85,9 +85,9 @@
         "Step 3: Verify range covers 1/16 note to 16 bars (appropriate numeric range)"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: BOUNDS.layerLfo.tempoMultiplier min=0.0625 (1/16), max=16 (16 bars)"
     },
     {
       "id": "layer-lfo-array-limit",
@@ -113,9 +113,9 @@
         "Step 3: Verify all 6 targets: gain, filter, pitch, pan, fmIndex, filterQ"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: layerLfoTargetEnum on line 21 has all 6 targets"
     },
     {
       "id": "retrigger-sync-mode",
@@ -173,9 +173,9 @@
         "Step 2: Verify all component tests pass"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: 4 tests pass"
     },
     {
       "id": "filter-q-modulation-offline",

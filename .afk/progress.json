@@ -1,17 +1,93 @@
 {
   "started_at": "2026-01-16T16:13:36.596290",
-  "iterations": 4,
+  "iterations": 7,
   "tasks": {
+    "component-tests-pass": {
+      "id": "component-tests-pass",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "4 tests in LayerLFOEditor.test.tsx verify component exports and props"
+      ]
+    },
+    "lfo-tests-pass": {
+      "id": "lfo-tests-pass",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "27 tests in layerLfo.test.ts cover all modulation targets and sync modes"
+      ]
+    },
+    "layer-lfo-schema-definition": {
+      "id": "layer-lfo-schema-definition",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Schema uses field name 'sync' not 'syncMode' - more concise",
+        "layerLfoSchema at lines 259-280 with all required fields"
+      ]
+    },
+    "sync-mode-enum": {
+      "id": "sync-mode-enum",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "lfoSyncModeEnum at soundConfig.ts:22 already has all 3 modes: free, retrigger, tempo"
+      ]
+    },
+    "tempo-multiplier-values": {
+      "id": "tempo-multiplier-values",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "BOUNDS.layerLfo.tempoMultiplier: min=0.0625 (1/16 note), max=16 (16 bars)"
+      ]
+    },
+    "lfo-waveform-types": {
+      "id": "lfo-waveform-types",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "lfoWaveformEnum at soundConfig.ts:19 has all 5 waveforms including random"
+      ]
+    },
+    "modulation-target-enum": {
+      "id": "modulation-target-enum",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "layerLfoTargetEnum at soundConfig.ts:21 has all 6 targets"
+      ]
+    },
     "layer-lfo-array-limit": {
       "id": "layer-lfo-array-limit",
       "source": "prd",
       "status": "completed",
+      "failure_count": 0,
       "learnings": [
         "Layer LFO array constraint is defined in soundConfig.ts line 293 with .max(2)",
         "LayerLFOConfig type requires sync field due to Zod .default() making output required",
         "Fixed duplicate clamp export between array.ts and validation.ts - keep in array.ts only",
         "FM schema updated: carrier/modulator replaced with ratio/waveform/feedback",
         "Uint8Array.buffer returns ArrayBufferLike, needs cast to ArrayBuffer for decodeAudioData"
+      ]
+    },
+    "preset-backward-compatibility": {
+      "id": "preset-backward-compatibility",
+      "source": "prd",
+      "status": "completed",
+      "failure_count": 0,
+      "learnings": [
+        "Backward compatibility ensured via optional lfos field: z.array(layerLfoSchema).max(2).optional()",
+        "42 validation tests verify all example presets (with/without lfos) load correctly",
+        "Tests in validation.test.ts explicitly test configs without lfos, pan, and bpm"
       ]
     }
   }
