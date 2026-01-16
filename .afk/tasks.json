@@ -338,9 +338,9 @@
         "Step 6: Verify audible left-right stereo movement in output"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "source": "json:.afk/tasks.json",
-      "notes": ""
+      "notes": "Verified: synthCore.ts:1269-1280 creates StereoPanner and modulates pan AudioParam with LFO. synthesizer.ts:120-130 inserts panner in signal chain. Tests confirm: 'should apply layer LFO targeting pan' and 'should handle layer with pan set and LFO targeting pan' pass."
     },
     {
       "id": "remove-lfo-button",
