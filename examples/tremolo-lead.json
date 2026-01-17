@@ -1,0 +1,63 @@
+{
+  "synthesis": {
+    "layers": [
+      {
+        "type": "oscillator",
+        "gain": 0.8,
+        "oscillator": {
+          "waveform": "sawtooth",
+          "frequency": 440,
+          "detune": 0
+        },
+        "envelope": {
+          "attack": 0.01,
+          "decay": 0.3,
+          "sustain": 0.7,
+          "release": 0.2
+        },
+        "lfos": [
+          {
+            "waveform": "sine",
+            "frequency": 6.0,
+            "depth": 0.4,
+            "target": "gain",
+            "sync": "free"
+          }
+        ]
+      }
+    ]
+  },
+  "envelope": {
+    "attack": 0.01,
+    "decay": 0.3,
+    "sustain": 0.7,
+    "release": 0.2
+  },
+  "filter": {
+    "type": "lowpass",
+    "frequency": 5000,
+    "q": 0.7
+  },
+  "effects": {
+    "compressor": {
+      "threshold": -12,
+      "ratio": 4,
+      "attack": 0.01,
+      "release": 0.1,
+      "knee": 2
+    }
+  },
+  "timing": {
+    "duration": 2
+  },
+  "dynamics": {
+    "velocity": 1.0,
+    "normalize": true
+  },
+  "metadata": {
+    "name": "Tremolo Lead",
+    "category": "lead",
+    "description": "Lead with tremolo effect using layer LFO on gain",
+    "tags": ["lead", "tremolo", "modulation"]
+  }
+}

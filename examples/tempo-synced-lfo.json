@@ -1,0 +1,62 @@
+{
+  "synthesis": {
+    "layers": [
+      {
+        "type": "oscillator",
+        "gain": 0.7,
+        "oscillator": {
+          "waveform": "square",
+          "frequency": 220,
+          "detune": 0
+        },
+        "filter": {
+          "type": "lowpass",
+          "frequency": 3000,
+          "q": 2.0
+        },
+        "envelope": {
+          "attack": 0.01,
+          "decay": 0.2,
+          "sustain": 0.8,
+          "release": 0.3
+        },
+        "lfos": [
+          {
+            "waveform": "square",
+            "frequency": 1.0,
+            "depth": 0.5,
+            "target": "filter",
+            "sync": "tempo",
+            "tempoMultiplier": 0.25
+          }
+        ]
+      }
+    ]
+  },
+  "envelope": {
+    "attack": 0.01,
+    "decay": 0.2,
+    "sustain": 0.8,
+    "release": 0.3
+  },
+  "effects": {
+    "distortion": {
+      "drive": 0.4,
+      "mix": 0.3
+    }
+  },
+  "timing": {
+    "duration": 4,
+    "bpm": 120
+  },
+  "dynamics": {
+    "velocity": 1.0,
+    "normalize": true
+  },
+  "metadata": {
+    "name": "Tempo Synced LFO",
+    "category": "lead",
+    "description": "Lead with tempo-synced filter modulation (quarter note rate at 120 BPM)",
+    "tags": ["lead", "tempo-sync", "rhythmic", "modulation"]
+  }
+}

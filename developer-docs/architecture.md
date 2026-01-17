@@ -57,11 +57,20 @@ System design, modules, and data flow.
 | `USBBrowser` | `/usb-browser` | Direct device file management |
 | `VisualNodeSynth` | `/visual-node-synth` | Experimental node editor |
 
+### `/server/` — API Server
+
+| Module | Purpose |
+|--------|---------|
+| `index.ts` | Bun HTTP server, routes, CORS |
+| `ai-handler.ts` | AI provider abstraction (OpenAI, Gemini, Anthropic) |
+
+The API server proxies AI requests to keep credentials secure. Runs on port 3001; Vite proxies `/api` requests to it.
+
 ### `/src/services/` — External Services
 
 | Service | Purpose |
 |---------|---------|
-| `ai.ts` | OpenAI and Gemini integration, SoundConfig generation |
+| `ai.ts` | Client-side AI integration (calls `/api/ai/generate`) |
 
 ### `/src/utils/` — Utilities
 

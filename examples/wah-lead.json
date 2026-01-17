@@ -1,0 +1,60 @@
+{
+  "synthesis": {
+    "layers": [
+      {
+        "type": "oscillator",
+        "gain": 0.7,
+        "oscillator": {
+          "waveform": "square",
+          "frequency": 440,
+          "detune": 0
+        },
+        "filter": {
+          "type": "bandpass",
+          "frequency": 2000,
+          "q": 3.0
+        },
+        "envelope": {
+          "attack": 0.01,
+          "decay": 0.2,
+          "sustain": 0.8,
+          "release": 0.3
+        },
+        "lfos": [
+          {
+            "waveform": "sine",
+            "frequency": 4.0,
+            "depth": 0.6,
+            "target": "filter",
+            "sync": "retrigger"
+          }
+        ]
+      }
+    ]
+  },
+  "envelope": {
+    "attack": 0.01,
+    "decay": 0.2,
+    "sustain": 0.8,
+    "release": 0.3
+  },
+  "effects": {
+    "distortion": {
+      "drive": 0.5,
+      "mix": 0.4
+    }
+  },
+  "timing": {
+    "duration": 2
+  },
+  "dynamics": {
+    "velocity": 1.0,
+    "normalize": true
+  },
+  "metadata": {
+    "name": "Wah Lead",
+    "category": "lead",
+    "description": "Lead with wah effect using layer LFO on filter frequency with retrigger sync",
+    "tags": ["lead", "wah", "filter", "modulation"]
+  }
+}

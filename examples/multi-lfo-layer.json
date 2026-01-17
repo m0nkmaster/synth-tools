@@ -1,0 +1,109 @@
+{
+  "synthesis": {
+    "layers": [
+      {
+        "type": "oscillator",
+        "gain": 0.6,
+        "pan": 0,
+        "oscillator": {
+          "waveform": "sawtooth",
+          "frequency": 440,
+          "detune": 0
+        },
+        "filter": {
+          "type": "lowpass",
+          "frequency": 4000,
+          "q": 1.5
+        },
+        "envelope": {
+          "attack": 0.1,
+          "decay": 0.3,
+          "sustain": 0.8,
+          "release": 0.5
+        },
+        "lfos": [
+          {
+            "waveform": "sine",
+            "frequency": 3.0,
+            "depth": 0.3,
+            "target": "gain",
+            "sync": "retrigger"
+          },
+          {
+            "waveform": "triangle",
+            "frequency": 1.5,
+            "depth": 0.4,
+            "target": "filter",
+            "sync": "free",
+            "delay": 0.2
+          }
+        ]
+      },
+      {
+        "type": "oscillator",
+        "gain": 0.4,
+        "pan": 0,
+        "oscillator": {
+          "waveform": "square",
+          "frequency": 880,
+          "detune": 0
+        },
+        "envelope": {
+          "attack": 0.1,
+          "decay": 0.3,
+          "sustain": 0.8,
+          "release": 0.5
+        },
+        "lfos": [
+          {
+            "waveform": "sine",
+            "frequency": 5.0,
+            "depth": 0.08,
+            "target": "pitch",
+            "sync": "free"
+          },
+          {
+            "waveform": "sine",
+            "frequency": 0.5,
+            "depth": 0.6,
+            "target": "pan",
+            "sync": "free"
+          }
+        ]
+      }
+    ]
+  },
+  "envelope": {
+    "attack": 0.1,
+    "decay": 0.3,
+    "sustain": 0.8,
+    "release": 0.5
+  },
+  "filter": {
+    "type": "lowpass",
+    "frequency": 5000,
+    "q": 0.7
+  },
+  "effects": {
+    "chorus": {
+      "rate": 0.8,
+      "depth": 0.5,
+      "mix": 0.4,
+      "feedback": 0.3,
+      "delay": 25
+    }
+  },
+  "timing": {
+    "duration": 3
+  },
+  "dynamics": {
+    "velocity": 0.9,
+    "normalize": true
+  },
+  "metadata": {
+    "name": "Multi LFO Layer",
+    "category": "lead",
+    "description": "Complex lead with multiple layer LFOs demonstrating gain, filter, pitch, and pan modulation",
+    "tags": ["lead", "modulation", "complex", "multi-lfo"]
+  }
+}

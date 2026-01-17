@@ -4,8 +4,10 @@ import {
   createLayerSources,
   createFilter,
   createSaturation,
+  createLayerPanner,
   createEffectsChain,
   createLFO,
+  createLayerLFO,
   applyPitchEnvelope,
   isFMLayerResult,
   type FMLayerResult,
@@ -66,8 +68,9 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
       }
     }
 
+    let layerFilter: BiquadFilterNode | null = null;
     if (layer.filter) {
-      const layerFilter = createLayerFilter(ctx, layer.filter, config);
+      layerFilter = createLayerFilter(ctx, layer.filter, config);
       chain.connect(layerFilter);
       chain = layerFilter;
     }
@@ -78,6 +81,17 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
       chain = saturation;
     }
 
+    // Create panner if layer.pan is defined (after saturation, before layer gain)
+    let layerPanner: StereoPannerNode | null = null;
+    if (layer.pan !== undefined) {
+      const panner = createLayerPanner(ctx, layer.pan);
+      if (panner) {
+        layerPanner = panner;
+        chain.connect(panner);
+        chain = panner;
+      }
+    }
+
     const layerGain = ctx.createGain();
     if (layer.envelope) {
       applyEnvelope(layerGain.gain, layer.envelope, config, safeValue(layer.gain, 1));
@@ -85,6 +99,39 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
       layerGain.gain.value = safeValue(layer.gain, 1);
     }
 
+    // Process layer LFOs if present - must do this BEFORE connecting chain to layerGain
+    // so we can insert nodes (like panner) in the signal path
+    if (layer.lfos && layer.lfos.length > 0) {
+      for (const lfo of layer.lfos) {
+        const lfoResult = createLayerLFO(
+          ctx,
+          lfo,
+          layerGain,
+          layerFilter,
+          result.sources,
+          0,
+          config.timing.bpm,
+          layerPanner,
+          isFMLayerResult(result) ? result.modulationOutput : null
+        );
+        // Track LFO sources for cleanup
+        allSources.push(...lfoResult.sources);
+        // Handle outputNode if it changes signal routing (most targets return null)
+        if (lfoResult.outputNode) {
+          // If LFO returns a new output node (e.g., pan target creates panner), insert it
+          // Connect current chain to the new output node
+          chain.connect(lfoResult.outputNode);
+          // Update chain to point to the new output node for subsequent LFOs
+          chain = lfoResult.outputNode;
+          // Update layerPanner reference if it's a StereoPannerNode (check for 'pan' property)
+          if ('pan' in lfoResult.outputNode) {
+            layerPanner = lfoResult.outputNode as StereoPannerNode;
+          }
+        }
+      }
+    }
+    
+    // Connect the final chain to layerGain
     chain.connect(layerGain);
     
     layerResults.push({ layerIndex: i, result, layer, chain, layerGain });

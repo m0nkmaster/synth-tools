@@ -12,11 +12,10 @@ describe('synthesizeSound', () => {
         oscillator: { waveform: 'sine', frequency: 440, detune: 0 }
       }]
     },
-    envelope: { attack: 0.01, decay: 0.1, sustain: 0.5, release: 0.1, attackCurve: 'exponential', releaseCurve: 'exponential' },
+    envelope: { attack: 0.01, decay: 0.1, sustain: 0.5, release: 0.1 },
     effects: {},
-    spatial: { pan: 0, width: 1 },
     timing: { duration: 0.5 },
-    dynamics: { velocity: 0.8, gain: 0, normalize: true },
+    dynamics: { velocity: 0.8, normalize: true },
     metadata: { name: 'Test', category: 'other', description: '', tags: [] }
   };
 
@@ -185,7 +184,7 @@ describe('synthesizeSound', () => {
     const config: SoundConfig = {
       ...baseConfig,
       effects: {
-        reverb: { type: 'room', size: 0.7, decay: 1.5, damping: 0.5, mix: 0.4, predelay: 10 }
+        reverb: { decay: 1.5, damping: 0.5, mix: 0.4 }
       }
     };
     const buffer = await synthesizeSound(config);
@@ -196,7 +195,7 @@ describe('synthesizeSound', () => {
     const config: SoundConfig = {
       ...baseConfig,
       effects: {
-        delay: { time: 0.25, feedback: 0.3, mix: 0.5, sync: false, pingPong: false }
+        delay: { time: 0.25, feedback: 0.3, mix: 0.5 }
       }
     };
     const buffer = await synthesizeSound(config);
@@ -424,7 +423,7 @@ describe('synthesizeSound', () => {
     const config: SoundConfig = {
       ...baseConfig,
       filter: { type: 'lowpass', frequency: 1000, q: 2 },
-      lfo: { waveform: 'sine', frequency: 5, depth: 0.5, target: 'filter', phase: 0 }
+      lfo: { waveform: 'sine', frequency: 5, depth: 0.5, target: 'filter' }
     };
     const buffer = await synthesizeSound(config);
     expect(buffer.length).toBeGreaterThan(0);
@@ -433,7 +432,7 @@ describe('synthesizeSound', () => {
   it('should apply LFO to amplitude', async () => {
     const config: SoundConfig = {
       ...baseConfig,
-      lfo: { waveform: 'sine', frequency: 4, depth: 0.3, target: 'amplitude', phase: 0 }
+      lfo: { waveform: 'sine', frequency: 4, depth: 0.3, target: 'amplitude' }
     };
     const buffer = await synthesizeSound(config);
     expect(buffer.length).toBeGreaterThan(0);
@@ -442,7 +441,7 @@ describe('synthesizeSound', () => {
   it('should apply LFO to pan', async () => {
     const config: SoundConfig = {
       ...baseConfig,
-      lfo: { waveform: 'triangle', frequency: 2, depth: 0.8, target: 'pan', phase: 0 }
+      lfo: { waveform: 'triangle', frequency: 2, depth: 0.8, target: 'pan' }
     };
     const buffer = await synthesizeSound(config);
     expect(buffer.length).toBeGreaterThan(0);
@@ -452,7 +451,7 @@ describe('synthesizeSound', () => {
     const config: SoundConfig = {
       ...baseConfig,
       timing: { duration: 2 },
-      lfo: { waveform: 'sine', frequency: 5, depth: 0.5, target: 'filter', phase: 0, delay: 0.5, fade: 0.3 },
+      lfo: { waveform: 'sine', frequency: 5, depth: 0.5, target: 'filter', delay: 0.5, fade: 0.3 },
       filter: { type: 'lowpass', frequency: 1000, q: 2 }
     };
     const buffer = await synthesizeSound(config);
@@ -463,10 +462,283 @@ describe('synthesizeSound', () => {
     const config: SoundConfig = {
       ...baseConfig,
       filter: { type: 'lowpass', frequency: 1000, q: 2 },
-      lfo: { waveform: 'random', frequency: 10, depth: 0.6, target: 'filter', phase: 0 }
+      lfo: { waveform: 'random', frequency: 10, depth: 0.6, target: 'filter' }
     };
     const buffer = await synthesizeSound(config);
     expect(buffer.length).toBeGreaterThan(0);
+  });
+
+  describe('layer LFO integration', () => {
+    it('should apply single layer LFO targeting gain', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        synthesis: {
+          layers: [{
+            type: 'oscillator',
+            gain: 1,
+            oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+            lfos: [{
+              waveform: 'sine',
+              frequency: 5,
+              depth: 0.3,
+              target: 'gain',
+              sync: 'free'
+            }]
+          }]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
+
+    it('should apply layer LFO targeting filter cutoff', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        synthesis: {
+          layers: [{
+            type: 'oscillator',
+            gain: 1,
+            oscillator: { waveform: 'sawtooth', frequency: 220, detune: 0 },
+            filter: { type: 'lowpass', frequency: 1000, q: 2 },
+            lfos: [{
+              waveform: 'sine',
+              frequency: 2,
+              depth: 0.5,
+              target: 'filter',
+              sync: 'free'
+            }]
+          }]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
+
+    it('should apply layer LFO targeting pitch (vibrato)', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        synthesis: {
+          layers: [{
+            type: 'oscillator',
+            gain: 1,
+            oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+            lfos: [{
+              waveform: 'sine',
+              frequency: 5,
+              depth: 0.05,
+              target: 'pitch',
+              sync: 'free'
+            }]
+          }]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
+
+    it('should apply layer LFO targeting pan', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        synthesis: {
+          layers: [{
+            type: 'oscillator',
+            gain: 1,
+            oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+            lfos: [{
+              waveform: 'triangle',
+              frequency: 1,
+              depth: 0.8,
+              target: 'pan',
+              sync: 'free'
+            }]
+          }]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
+
+    it('should apply layer LFO targeting filter Q', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        synthesis: {
+          layers: [{
+            type: 'oscillator',
+            gain: 1,
+            oscillator: { waveform: 'sawtooth', frequency: 220, detune: 0 },
+            filter: { type: 'lowpass', frequency: 1000, q: 5 },
+            lfos: [{
+              waveform: 'sine',
+              frequency: 2,
+              depth: 0.3,
+              target: 'filterQ',
+              sync: 'free'
+            }]
+          }]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
+
+    it('should apply layer LFO targeting FM index', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        synthesis: {
+          layers: [{
+            type: 'fm',
+            gain: 0.7,
+            fm: { ratio: 2, waveform: 'sine', modulationIndex: 0.4, feedback: 0 },
+            lfos: [{
+              waveform: 'sine',
+              frequency: 0.5,
+              depth: 0.3,
+              target: 'fmIndex',
+              sync: 'free'
+            }]
+          }]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
+
+    it('should apply 2 LFOs on a single layer with different targets', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        synthesis: {
+          layers: [{
+            type: 'oscillator',
+            gain: 1,
+            oscillator: { waveform: 'sawtooth', frequency: 220, detune: 0 },
+            filter: { type: 'lowpass', frequency: 1000, q: 2 },
+            lfos: [
+              {
+                waveform: 'sine',
+                frequency: 5,
+                depth: 0.3,
+                target: 'gain',
+                sync: 'free'
+              },
+              {
+                waveform: 'triangle',
+                frequency: 2,
+                depth: 0.5,
+                target: 'filter',
+                sync: 'free'
+              }
+            ]
+          }]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
+
+    it('should apply layer LFOs on multiple layers', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        timing: { duration: 1 },
+        synthesis: {
+          layers: [
+            {
+              type: 'oscillator',
+              gain: 0.5,
+              oscillator: { waveform: 'sawtooth', frequency: 220, detune: 0 },
+              filter: { type: 'lowpass', frequency: 1000, q: 2 },
+              lfos: [
+                { waveform: 'sine', frequency: 5, depth: 0.3, target: 'gain', sync: 'free' },
+                { waveform: 'triangle', frequency: 2, depth: 0.5, target: 'filter', sync: 'free' }
+              ]
+            },
+            {
+              type: 'fm',
+              gain: 0.5,
+              fm: { ratio: 3, waveform: 'sine', modulationIndex: 0.3, feedback: 0 },
+              lfos: [
+                { waveform: 'sine', frequency: 4, depth: 0.05, target: 'pitch', sync: 'retrigger' },
+                { waveform: 'square', frequency: 0.5, depth: 0.2, target: 'fmIndex', sync: 'free' }
+              ]
+            }
+          ]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
+
+    it('should apply layer LFO with tempo sync', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        timing: { duration: 2, bpm: 120 },
+        synthesis: {
+          layers: [{
+            type: 'oscillator',
+            gain: 1,
+            oscillator: { waveform: 'sawtooth', frequency: 220, detune: 0 },
+            filter: { type: 'lowpass', frequency: 1000, q: 2 },
+            lfos: [{
+              waveform: 'sine',
+              frequency: 1, // Ignored in tempo sync
+              depth: 0.5,
+              target: 'filter',
+              sync: 'tempo',
+              tempoMultiplier: 0.25 // Quarter note at 120 BPM = 2 Hz
+            }]
+          }]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
+
+    it('should apply layer LFO with delay and fade', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        timing: { duration: 2 },
+        synthesis: {
+          layers: [{
+            type: 'oscillator',
+            gain: 1,
+            oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+            lfos: [{
+              waveform: 'sine',
+              frequency: 5,
+              depth: 0.3,
+              target: 'gain',
+              delay: 0.5,
+              fade: 0.3,
+              sync: 'free'
+            }]
+          }]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
+
+    it('should handle layer with pan set and LFO targeting pan', async () => {
+      const config: SoundConfig = {
+        ...baseConfig,
+        synthesis: {
+          layers: [{
+            type: 'oscillator',
+            gain: 1,
+            pan: 0.3,
+            oscillator: { waveform: 'sine', frequency: 440, detune: 0 },
+            lfos: [{
+              waveform: 'sine',
+              frequency: 1,
+              depth: 0.5,
+              target: 'pan',
+              sync: 'free'
+            }]
+          }]
+        }
+      };
+      const buffer = await synthesizeSound(config);
+      expect(buffer.length).toBeGreaterThan(0);
+    });
   });
 });
 

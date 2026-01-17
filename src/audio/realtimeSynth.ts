@@ -9,14 +9,19 @@ import {
   createLayerSources,
   createFilter,
   createSaturation,
+  createLayerPanner,
   createEffectsChain,
   createLFO,
+  createLayerLFO,
+  createPersistentLFOSource,
+  connectLFOModulationRouting,
   applyADSREnvelope,
   applyReleaseEnvelope,
   applyFilterEnvelope,
   applyPitchEnvelopeRealtime,
   isFMLayerResult,
   type FMLayerResult,
+  type PersistentLFOSource,
 } from './synthCore';
 
 // Safe value helper - returns fallback for non-finite values
@@ -43,6 +48,9 @@ export class RealtimeSynth {
   private activeVoices: Map<number, ActiveVoice> = new Map();
   private config: SoundConfig;
   private maxPolyphony = 16;
+  // Persistent LFOs for 'free' sync mode - shared across voices
+  // Key format: "layerIndex-lfoIndex" e.g. "0-0" for layer 0, LFO 0
+  private persistentLayerLFOs: Map<string, PersistentLFOSource> = new Map();
 
   constructor(config: SoundConfig) {
     this.config = config;
@@ -90,6 +98,20 @@ export class RealtimeSynth {
     this.config = config;
     // Rebuild effects chain when config changes
     this.rebuildEffectsChain();
+    // Clear persistent LFOs when config changes (they'll be recreated on next noteOn)
+    this.clearPersistentLFOs();
+  }
+
+  private clearPersistentLFOs(): void {
+    for (const persistentLFO of this.persistentLayerLFOs.values()) {
+      try {
+        persistentLFO.source.stop();
+        persistentLFO.output.disconnect();
+      } catch {
+        // Already stopped or disconnected
+      }
+    }
+    this.persistentLayerLFOs.clear();
   }
 
   noteOn(note: number, velocity: number): void {
@@ -203,15 +225,16 @@ export class RealtimeSynth {
 
       // Layer filter with envelope (matching static synth)
       let layerOutput: AudioNode = result.output;
+      let layerFilter: BiquadFilterNode | null = null;
       if (layer.filter) {
-        const lf = createFilter(ctx, layer.filter);
-        result.output.connect(lf);
-        layerOutput = lf;
+        layerFilter = createFilter(ctx, layer.filter);
+        result.output.connect(layerFilter);
+        layerOutput = layerFilter;
         
         // Apply filter envelope if defined
         if (layer.filter.envelope) {
           applyFilterEnvelope(
-            lf.frequency,
+            layerFilter.frequency,
             layer.filter.frequency,
             layer.filter.envelope,
             startTime
@@ -224,6 +247,17 @@ export class RealtimeSynth {
         const sat = createSaturation(ctx, layer.saturation);
         layerOutput.connect(sat);
         layerOutput = sat;
+      }
+
+      // Create panner if layer.pan is defined (after saturation, before layer gain)
+      let layerPanner: StereoPannerNode | null = null;
+      if (layer.pan !== undefined) {
+        const panner = createLayerPanner(ctx, layer.pan);
+        if (panner) {
+          layerPanner = panner;
+          layerOutput.connect(panner);
+          layerOutput = panner;
+        }
       }
 
       // Apply per-layer envelope if defined, otherwise use layer gain
@@ -239,6 +273,76 @@ export class RealtimeSynth {
       }
 
       layerOutput.connect(layerGain);
+      
+      // Process layer LFOs if present
+      if (layer.lfos && layer.lfos.length > 0) {
+        for (let lfoIndex = 0; lfoIndex < layer.lfos.length; lfoIndex++) {
+          const lfo = layer.lfos[lfoIndex];
+          const syncMode = lfo.sync ?? 'free';
+          
+          if (syncMode === 'free') {
+            // 'free' mode: use persistent LFO that maintains phase across notes
+            const lfoKey = `${i}-${lfoIndex}`;
+            let persistentLFO = this.persistentLayerLFOs.get(lfoKey);
+            
+            if (!persistentLFO) {
+              // Create persistent LFO on first use
+              persistentLFO = createPersistentLFOSource(ctx, lfo, this.config.timing.bpm);
+              this.persistentLayerLFOs.set(lfoKey, persistentLFO);
+            }
+            
+            // Connect modulation routing for this voice
+            const routingResult = connectLFOModulationRouting(
+              ctx,
+              lfo,
+              persistentLFO.output,
+              layerGain,
+              layerFilter,
+              result.sources,
+              startTime,
+              layerPanner,
+              isFMLayerResult(result) ? result.modulationOutput : null
+            );
+            
+            // Handle outputNode if it changes signal routing
+            if (routingResult.outputNode) {
+              if (routingResult.outputNode !== layerOutput) {
+                layerGain.disconnect();
+                routingResult.outputNode.connect(layerGain);
+                layerOutput = routingResult.outputNode;
+                layerPanner = routingResult.outputNode instanceof StereoPannerNode ? routingResult.outputNode : layerPanner;
+              }
+            }
+          } else {
+            // 'retrigger' or 'tempo' mode: create per-voice LFO (phase resets per note)
+            const lfoResult = createLayerLFO(
+              ctx,
+              lfo,
+              layerGain,
+              layerFilter,
+              result.sources,
+              startTime,
+              this.config.timing.bpm,
+              layerPanner,
+              isFMLayerResult(result) ? result.modulationOutput : null
+            );
+            // Track LFO sources for cleanup
+            lfoSources.push(...lfoResult.sources);
+            // Handle outputNode if it changes signal routing (most targets return null)
+            if (lfoResult.outputNode) {
+              // If LFO returns a new output node (e.g., pan target creates panner), update layerOutput
+              // Only reconnect if it's a different node than what's already in the chain
+              if (lfoResult.outputNode !== layerOutput) {
+                layerGain.disconnect();
+                lfoResult.outputNode.connect(layerGain);
+                layerOutput = lfoResult.outputNode;
+                layerPanner = lfoResult.outputNode instanceof StereoPannerNode ? lfoResult.outputNode : layerPanner;
+              }
+            }
+          }
+        }
+      }
+      
       layerInfos.push({ layerIndex: i, layer, layerGain, result });
     }
 
@@ -389,6 +493,7 @@ export class RealtimeSynth {
 
   dispose(): void {
     this.allNotesOff();
+    this.clearPersistentLFOs();
     if (this.ctx) {
       this.ctx.close();
       this.ctx = null;

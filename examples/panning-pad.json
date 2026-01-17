@@ -1,0 +1,87 @@
+{
+  "synthesis": {
+    "layers": [
+      {
+        "type": "oscillator",
+        "gain": 0.5,
+        "pan": 0,
+        "oscillator": {
+          "waveform": "sawtooth",
+          "frequency": 330,
+          "detune": 0
+        },
+        "envelope": {
+          "attack": 0.5,
+          "decay": 0.3,
+          "sustain": 0.9,
+          "release": 1.5
+        },
+        "lfos": [
+          {
+            "waveform": "sine",
+            "frequency": 0.8,
+            "depth": 0.7,
+            "target": "pan",
+            "sync": "free"
+          }
+        ]
+      },
+      {
+        "type": "oscillator",
+        "gain": 0.5,
+        "pan": 0,
+        "oscillator": {
+          "waveform": "sawtooth",
+          "frequency": 330,
+          "detune": 0
+        },
+        "envelope": {
+          "attack": 0.5,
+          "decay": 0.3,
+          "sustain": 0.9,
+          "release": 1.5
+        },
+        "lfos": [
+          {
+            "waveform": "sine",
+            "frequency": 0.8,
+            "depth": 0.7,
+            "target": "pan",
+            "sync": "free"
+          }
+        ]
+      }
+    ]
+  },
+  "envelope": {
+    "attack": 0.5,
+    "decay": 0.3,
+    "sustain": 0.9,
+    "release": 1.5
+  },
+  "filter": {
+    "type": "lowpass",
+    "frequency": 4000,
+    "q": 0.7
+  },
+  "effects": {
+    "reverb": {
+      "decay": 2.5,
+      "damping": 0.3,
+      "mix": 0.5
+    }
+  },
+  "timing": {
+    "duration": 3
+  },
+  "dynamics": {
+    "velocity": 0.7,
+    "normalize": true
+  },
+  "metadata": {
+    "name": "Panning Pad",
+    "category": "pad",
+    "description": "Stereo pad with panning modulation using layer LFO on pan",
+    "tags": ["pad", "panning", "stereo", "modulation"]
+  }
+}

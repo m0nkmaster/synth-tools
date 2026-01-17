@@ -1,0 +1,62 @@
+{
+  "sources": [
+    {
+      "type": "beads"
+    },
+    {
+      "type": "github",
+      "repo": ""
+    }
+  ],
+  "feedback_loops": {
+    "types": "npm run typecheck",
+    "lint": "npm run lint",
+    "test": "npm run test",
+    "build": "npm run build"
+  },
+  "limits": {
+    "max_iterations": 200,
+    "max_task_failures": 50,
+    "timeout_minutes": 120
+  },
+  "output": {
+    "default": "stdout",
+    "file_path": ".afk/prompt.md"
+  },
+  "ai_cli": {
+    "command": "agent",
+    "args": [
+      "-p",
+      "--force"
+    ],
+    "output_format": "stream-json",
+    "stream_partial": false,
+    "models": [
+      "opus-4.5-thinking",
+      "gpt-5.2-codex",
+      "composer-1"
+    ]
+  },
+  "prompt": {
+    "template": "default"
+  },
+  "git": {
+    "auto_commit": true,
+    "commit_message_template": "afk: {task_id} - {message}"
+  },
+  "archive": {
+    "enabled": true,
+    "directory": ".afk/archive"
+  },
+  "feedback": {
+    "enabled": true,
+    "mode": "full",
+    "show_files": true,
+    "show_metrics": true,
+    "show_mascot": true,
+    "refresh_rate": 0.1,
+    "max_output_lines": 500,
+    "active_threshold_secs": 2,
+    "thinking_threshold_secs": 10
+  }
+}

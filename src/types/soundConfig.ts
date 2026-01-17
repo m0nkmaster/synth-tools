@@ -18,6 +18,8 @@ export const saturationTypeEnum = z.enum(['soft', 'hard', 'tube', 'tape']);
 export const distortionTypeEnum = z.enum(['soft', 'hard', 'fuzz', 'bitcrush', 'waveshaper']);
 export const lfoWaveformEnum = z.enum(['sine', 'square', 'sawtooth', 'triangle', 'random']);
 export const lfoTargetEnum = z.enum(['pitch', 'filter', 'amplitude', 'pan']);
+export const layerLfoTargetEnum = z.enum(['gain', 'filter', 'pitch', 'pan', 'fmIndex', 'filterQ']);
+export const lfoSyncModeEnum = z.enum(['free', 'retrigger', 'tempo']);
 export const categoryEnum = z.enum(['kick', 'snare', 'hihat', 'tom', 'perc', 'bass', 'lead', 'pad', 'fx', 'other']);
 export const subOctaveEnum = z.enum(['-1', '-2']).transform(v => parseInt(v) as -1 | -2);
 
@@ -120,6 +122,17 @@ export const BOUNDS = {
   },
   timing: {
     duration: { min: 0.1, max: 12 },
+    bpm: { min: 20, max: 300 },
+  },
+  layer: {
+    pan: { min: -1, max: 1 },
+  },
+  layerLfo: {
+    frequency: { min: 0.01, max: 20 },
+    depth: { min: 0, max: 1 },
+    delay: { min: 0, max: 10 },
+    fade: { min: 0, max: 10 },
+    tempoMultiplier: { min: 0.0625, max: 16 },
   },
   dynamics: {
     velocity: { min: 0, max: 1 },
@@ -243,6 +256,29 @@ const saturationSchema = z.object({
   mix: z.number().min(BOUNDS.saturation.mix.min).max(BOUNDS.saturation.mix.max),
 });
 
+export const layerLfoSchema = z.object({
+  waveform: lfoWaveformEnum,
+  frequency: z.number().min(BOUNDS.layerLfo.frequency.min).max(BOUNDS.layerLfo.frequency.max),
+  depth: z.number().min(BOUNDS.layerLfo.depth.min).max(BOUNDS.layerLfo.depth.max),
+  target: layerLfoTargetEnum,
+  delay: z.number().min(BOUNDS.layerLfo.delay.min).max(BOUNDS.layerLfo.delay.max).optional(),
+  fade: z.number().min(BOUNDS.layerLfo.fade.min).max(BOUNDS.layerLfo.fade.max).optional(),
+  sync: lfoSyncModeEnum.default('free'),
+  tempoMultiplier: z.number().min(BOUNDS.layerLfo.tempoMultiplier.min).max(BOUNDS.layerLfo.tempoMultiplier.max).optional(),
+}).refine(
+  (data) => {
+    // tempoMultiplier only meaningful when sync='tempo'
+    if (data.tempoMultiplier !== undefined && data.sync !== 'tempo') {
+      return false;
+    }
+    return true;
+  },
+  {
+    message: 'tempoMultiplier can only be set when sync is "tempo"',
+    path: ['tempoMultiplier'],
+  }
+);
+
 const layerSchema = z.object({
   type: layerTypeEnum,
   gain: z.number().min(BOUNDS.gain.min).max(BOUNDS.gain.max),
@@ -253,7 +289,39 @@ const layerSchema = z.object({
   noise: noiseConfigSchema.optional(),
   fm: fmConfigSchema.optional(),
   karplus: karplusConfigSchema.optional(),
-});
+  pan: z.number().min(BOUNDS.layer.pan.min).max(BOUNDS.layer.pan.max).optional(),
+  lfos: z.array(layerLfoSchema).max(2).optional(),
+}).refine(
+  (data) => {
+    // fmIndex target only valid for FM layers
+    if (data.lfos) {
+      const hasFmIndexTarget = data.lfos.some(lfo => lfo.target === 'fmIndex');
+      if (hasFmIndexTarget && data.type !== 'fm') {
+        return false;
+      }
+    }
+    return true;
+  },
+  {
+    message: 'fmIndex target can only be used with FM layers',
+    path: ['lfos'],
+  }
+).refine(
+  (data) => {
+    // filter/filterQ targets only valid when layer has filter
+    if (data.lfos) {
+      const hasFilterTarget = data.lfos.some(lfo => lfo.target === 'filter' || lfo.target === 'filterQ');
+      if (hasFilterTarget && !data.filter) {
+        return false;
+      }
+    }
+    return true;
+  },
+  {
+    message: 'filter and filterQ targets can only be used when layer has a filter',
+    path: ['lfos'],
+  }
+);
 
 const globalFilterSchema = z.object({
   type: globalFilterTypeEnum,
@@ -338,6 +406,7 @@ const timingSchema = z.object({
   duration: z.number().transform(v => 
     Math.max(BOUNDS.timing.duration.min, Math.min(BOUNDS.timing.duration.max, v))
   ),
+  bpm: z.number().min(BOUNDS.timing.bpm.min).max(BOUNDS.timing.bpm.max).optional(),
 });
 
 const dynamicsSchema = z.object({
@@ -378,6 +447,7 @@ export type Layer = z.infer<typeof layerSchema>;
 export type Envelope = z.infer<typeof envelopeSchema>;
 export type FilterConfig = z.infer<typeof globalFilterSchema>;
 export type LFOConfig = z.infer<typeof lfoSchema>;
+export type LayerLFOConfig = z.infer<typeof layerLfoSchema>;
 export type EffectsConfig = z.infer<typeof effectsSchema>;
 export type FMConfig = z.infer<typeof fmConfigSchema>;
 
@@ -576,6 +646,7 @@ SCHEMA:
     "layers": [{
       "type": ${enumStr(layerTypeEnum)},
       "gain": number ${range(b.gain)},
+      "pan": number ${range(b.layer.pan)} (optional: -1=left, 0=center, 1=right),
       "envelope": { "attack": number ${range(b.envelope.attack, 's')}, "decay": number ${range(b.envelope.decay, 's')}, "sustain": number ${range(b.envelope.sustain)}, "release": number ${range(b.envelope.release, 's')} },
       "filter": {
         "type": ${enumStr(filterTypeEnum)},
@@ -594,7 +665,8 @@ SCHEMA:
       },
       "fm": { "ratio": number ${range(b.fm.ratio)} (frequency multiplier relative to base pitch), "waveform": ${enumStr(waveformEnum)}, "modulationIndex": number ${range(b.fm.modulationIndex)} (FM depth: Hz deviation = value × carrierFreqHz), "feedback": number ${range(b.fm.feedback)} (self-modulation: 0=none, >0.3=metallic, >0.7=harsh), "modulatesLayer": number (optional: index of FM layer to modulate; when set, this layer's output routes to target layer's frequency input instead of audio output), "envelope": { "attack": number, "decay": number, "sustain": number, "release": number } (optional: modulates FM depth over time) },
       "noise": { "type": ${enumStr(noiseTypeEnum)} },
-      "karplus": { "frequency": number ${range(b.karplus.frequency, 'Hz')}, "damping": number ${range(b.karplus.damping)} (0=long sustain, 1=short pluck), "inharmonicity": number ${range(b.karplus.inharmonicity)} (0=pure/plucked, 0.3-0.5=piano, 1=bell) }
+      "karplus": { "frequency": number ${range(b.karplus.frequency, 'Hz')}, "damping": number ${range(b.karplus.damping)} (0=long sustain, 1=short pluck), "inharmonicity": number ${range(b.karplus.inharmonicity)} (0=pure/plucked, 0.3-0.5=piano, 1=bell) },
+      "lfos": [{ "waveform": ${enumStr(lfoWaveformEnum)}, "frequency": number ${range(b.layerLfo.frequency, 'Hz')}, "depth": number ${range(b.layerLfo.depth)}, "target": ${enumStr(layerLfoTargetEnum)} (gain=tremolo, filter=wah, pitch=vibrato, pan, fmIndex=FM depth, filterQ=resonance), "delay": number ${range(b.layerLfo.delay, 's')} (optional), "fade": number ${range(b.layerLfo.fade, 's')} (optional), "sync": ${enumStr(lfoSyncModeEnum)} (default: "free"), "tempoMultiplier": number ${range(b.layerLfo.tempoMultiplier)} (optional: only when sync="tempo") }] (optional: max 2 LFOs per layer)
     }]
   },
   "envelope": { "attack": number ${range(b.envelope.attack, 's')}, "decay": number ${range(b.envelope.decay, 's')}, "sustain": number ${range(b.envelope.sustain)}, "release": number ${range(b.envelope.release, 's')} },
@@ -622,7 +694,7 @@ SCHEMA:
     "chorus": { "rate": number ${range(b.chorus.rate, 'Hz')}, "depth": number ${range(b.chorus.depth)}, "mix": number ${range(b.chorus.mix)}, "feedback": number ${range(b.chorus.feedback)}, "delay": number ${range(b.chorus.delay, 'ms')} (1-5=flanger, 20-50=chorus) },
     "eq": { "low": { "frequency": number (20-2000 Hz), "gain": number ${range(b.eq.gain, 'dB')} }, "mid": { "frequency": number (100-10000 Hz), "gain": number ${range(b.eq.gain, 'dB')}, "q": number ${range(b.eq.q)} }, "high": { "frequency": number (1000-20000 Hz), "gain": number ${range(b.eq.gain, 'dB')} } }
   },
-  "timing": { "duration": number ${range(b.timing.duration, 's')} },
+  "timing": { "duration": number ${range(b.timing.duration, 's')}, "bpm": number ${range(b.timing.bpm)} (optional: for tempo-synced LFOs) },
   "dynamics": { "velocity": number ${range(b.dynamics.velocity)}, "normalize": boolean },
   "metadata": { "name": string, "category": ${enumStr(categoryEnum)}, "description": string, "tags": string[] }
 }`;
@@ -715,6 +787,16 @@ PER-LAYER PROCESSING:
 - envelope: Attack ${range(b.envelope.attack, 's')} (<0.002s=percussive, 0.005-0.02s=piano/mallet, 0.05-0.2s=bowed, 0.2s+=swell), decay ${range(b.envelope.decay, 's')} (for sustain=0 this IS body length), sustain ${range(b.envelope.sustain)} (0=one-shot, 0.5-1.0=held), release ${range(b.envelope.release, 's')}
 - filter: ${enumStr(filterTypeEnum)}. Frequency ${range(b.filter.frequency, 'Hz')}, Q ${range(b.filter.q)} (typical: 0.5-2.0). Envelope amount ${range(b.filter.envelopeAmount, 'Hz')} (±2000-4000 typical sweep)
 - saturation: ${enumStr(saturationTypeEnum)} (PER-LAYER only, subtle coloration). Drive ${range(b.saturation.drive)} (0.1-0.3 typical), mix ${range(b.saturation.mix)}
+
+PER-LAYER LFOs (max 2 per layer):
+- waveform: ${enumStr(lfoWaveformEnum)}. sine=smooth, square=stepped, sawtooth=ramp, triangle=linear, random=chaotic
+- frequency: ${range(b.layerLfo.frequency, 'Hz')} (used when sync='free' or 'retrigger'). Typical: 0.1-0.5Hz=slow sweep, 2-6Hz=vibrato/tremolo, 6-12Hz=fast mod
+- depth: ${range(b.layerLfo.depth)}. Target-dependent: gain=0.3-0.6 (tremolo), filter=0.3-0.7 (wah), pitch=0.02-0.05 (subtle vibrato), pan=0.3-0.6, fmIndex=0.1-0.3, filterQ=0.2-0.5
+- target: ${enumStr(layerLfoTargetEnum)}. gain=tremolo (amplitude modulation), filter=wah (filter sweep), pitch=vibrato (pitch modulation), pan=stereo movement, fmIndex=FM depth modulation (FM layers only), filterQ=resonance modulation (requires filter)
+- delay: ${range(b.layerLfo.delay, 's')} (optional: seconds before LFO starts, 0=immediate, 0.5-2s=expressive delay)
+- fade: ${range(b.layerLfo.fade, 's')} (optional: fade-in time after delay, 0=instant, 0.5-2s=gradual)
+- sync: ${enumStr(lfoSyncModeEnum)}. free=continuous (default), retrigger=restarts on note, tempo=tempo-synced (requires timing.bpm)
+- tempoMultiplier: ${range(b.layerLfo.tempoMultiplier)} (optional: only when sync='tempo'). Formula: frequency = (bpm/60) / (4 × tempoMultiplier). Typical: 1=1 bar (4 beats), 0.5=half bar, 0.25=quarter note, 0.0625=1/16th note, 2-4=multiple bars
 
 GLOBAL PROCESSING:
 - envelope: Master ADSR (always applied, controls overall amplitude)

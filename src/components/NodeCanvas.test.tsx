@@ -2,7 +2,7 @@
  * Property-based tests for NodeCanvas rendering
  */
 
-import { describe, test, expect } from 'bun:test';
+import { describe, test, expect } from 'vitest';
 import fc from 'fast-check';
 import type { CanvasState, NodeType } from '../types/nodeGraph';
 import { createNode } from '../utils/nodeFactory';

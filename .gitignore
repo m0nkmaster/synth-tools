@@ -44,3 +44,7 @@ docs/sample-files/Roland TR-808
 lambda/dist/
 lambda/function.zip
 lambda/node_modules/
+
+# Beads local files (issues.jsonl is tracked)
+.beads/metadata.json
+.beads/interactions.jsonl

@@ -32,8 +32,8 @@ export function JSONEditor({ value, onChange, onValidationError, height = '600px
 
       const markers = monaco.editor.getModelMarkers({ resource: model.uri });
       const errors = markers
-        .filter(marker => marker.severity === monaco.MarkerSeverity.Error)
-        .map(marker => marker.message);
+        .filter((marker: editor.IMarker) => marker.severity === monaco.MarkerSeverity.Error)
+        .map((marker: editor.IMarker) => marker.message);
 
       if (onValidationError) {
         onValidationError(errors);

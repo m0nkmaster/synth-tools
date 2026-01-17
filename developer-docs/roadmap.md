@@ -12,70 +12,50 @@ Planned features and improvements for future development.
 
 ## 1. Backend API for AI Services
 
-**Status**: 🔴 Not Started
+**Status**: 🟢 Complete
 
-### Problem
+Implemented in `server/` directory with Bun native HTTP server.
 
-Current architecture makes direct API calls from the browser to AI providers (OpenAI, Gemini). This has several issues:
-
-- **CORS restrictions** - Some API endpoints don't allow browser origins
-- **API key exposure** - Keys stored in browser localStorage are visible in DevTools
-- **Rate limiting** - Per-user rate limits harder to enforce
-- **No request auditing** - Cannot track usage or implement quotas
-
-### Solution
-
-Implement a lightweight backend API proxy that:
-
-1. **Hides credentials** - API keys stored server-side in environment variables
-2. **Handles CORS** - Backend makes cross-origin requests, returns to browser
-3. **Enables rate limiting** - Throttle requests per session/user
-4. **Adds observability** - Log requests, track usage, monitor costs
-
-### Proposed Architecture
+### Architecture
 
 ```
 ┌─────────────────────────────────────────┐
 │           Browser (React)               │
-│  POST /api/generate-sound               │
+│  POST /api/ai/generate                  │
 └──────────────────┬──────────────────────┘
-                   │ HTTPS
+                   │ Vite proxy
 ┌──────────────────▼──────────────────────┐
-│           API Proxy (Bun/Hono)          │
-│  - Validate request                     │
-│  - Add API key from env                 │
-│  - Forward to provider                  │
-│  - Return response                      │
+│        API Server (Bun, port 3001)      │
+│  server/index.ts + server/ai-handler.ts │
 └──────────────────┬──────────────────────┘
                    │
 ┌──────────────────▼──────────────────────┐
-│     AI Provider (OpenAI / Gemini)       │
+│  OpenAI / Gemini / Anthropic            │
 └─────────────────────────────────────────┘
 ```
 
-### Implementation Plan
+### Implementation
 
-1. Create `/api/` directory for backend routes
-2. Implement Hono or Express-like router (Bun native)
-3. Add endpoints:
-   - `POST /api/generate-sound` - Generate SoundConfig
-   - `POST /api/refine-sound` - Iterative refinement
-4. Environment variables for secrets
-5. Update `src/services/ai.ts` to call backend instead of providers directly
-6. Add authentication (optional, session-based)
+| File | Purpose |
+|------|---------|
+| `server/index.ts` | Bun HTTP server, CORS, routing |
+| `server/ai-handler.ts` | Provider abstraction (OpenAI, Gemini, Anthropic) |
+| `vite.config.ts` | Proxies `/api` to localhost:3001 |
 
-### Files to Create
+### Running
 
-- `api/index.ts` - Server entry point
-- `api/routes/generate.ts` - Sound generation route
-- `api/middleware/auth.ts` - Optional authentication
-- `api/lib/providers.ts` - AI provider abstraction (server-side)
+```bash
+bun run dev:all     # Frontend + API server
+bun run dev:server  # API server only
+```
 
-### Files to Modify
+### Environment Variables
 
-- `src/services/ai.ts` - Change to call `/api/` endpoints
-- `package.json` - Add server scripts
-- `.env.example` - Move API keys to server
+```bash
+OPENAI_API_KEY=sk-...
+GEMINI_API_KEY=...
+ANTHROPIC_API_KEY=sk-ant-...
+```
 
 ---
 
@@ -185,26 +165,29 @@ Current synthesizer (`src/audio/synthesizer.ts`) has limitations:
 
 Upgrade the synthesis engine with professional features:
 
-### 3.1 Multi-LFO System
+### 3.1 Per-Layer LFO System
 
-**Current**: Single global LFO  
-**Proposed**: Multiple LFOs with flexible routing
+**Status**: 🟢 Complete
 
+Each layer supports up to 2 independent LFOs. See `docs/features/per-layer-lfo.md` for full specification.
+
+**Implemented features:**
+- 2 LFOs per layer
+- 6 targets: gain, filter, pitch, pan, fmIndex, filterQ
+- 3 sync modes: free, retrigger, tempo
+- Tempo sync with BPM and tempoMultiplier
+
+**Schema:**
 ```typescript
-interface LFOConfig {
-  id: string;
-  waveform: 'sine' | 'triangle' | 'square' | 'sawtooth' | 'random';
-  frequency: number;
-  depth: number;
-  targets: LFOTarget[]; // Route to multiple destinations
-  sync?: boolean;       // Tempo sync
-  phase?: number;       // Start phase offset
-}
-
-interface LFOTarget {
-  destination: 'filter' | 'amplitude' | 'pan' | 'pitch' | 'fmDepth' | 'delay' | 'reverb';
-  amount: number;       // Modulation depth for this target
-  layer?: string;       // Specific layer (optional)
+interface LayerLFOConfig {
+  waveform: 'sine' | 'square' | 'sawtooth' | 'triangle' | 'random';
+  frequency: number;      // 0.01-20 Hz
+  depth: number;          // 0-1
+  target: 'gain' | 'filter' | 'pitch' | 'pan' | 'fmIndex' | 'filterQ';
+  sync?: 'free' | 'retrigger' | 'tempo';
+  tempoMultiplier?: number;  // For tempo sync
+  delay?: number;
+  fade?: number;
 }
 ```
 
@@ -287,31 +270,20 @@ Visual editor for routing (future):
 
 ### 3.4 MIDI Support
 
-**Current**: No MIDI  
-**Proposed**: Web MIDI API integration
+**Status**: 🟢 Complete (basic)
 
-```typescript
-interface MIDIConfig {
-  enabled: boolean;
-  inputDevice?: string;
-  channel: number;      // 1-16, 0 = omni
-  noteMapping: 'chromatic' | 'drum' | 'custom';
-  ccMappings: CCMapping[];
-}
+Implemented in `src/hooks/useMidi.ts` and `src/audio/realtimeSynth.ts`.
 
-interface CCMapping {
-  cc: number;           // 0-127
-  target: string;       // Parameter path (e.g., "filter.cutoff")
-  min: number;
-  max: number;
-}
-```
-
-Features:
+**Current features:**
 - Note input triggers synthesis
+- Velocity sensitivity
+- Polyphonic playback
+- Device detection
+
+**Future enhancements:**
 - CC to parameter mapping
 - Program change for preset switching
-- MPE support (future)
+- MPE support
 
 ### Implementation Plan
 
@@ -514,10 +486,10 @@ interface Theme {
 
 ## Priority Order
 
-1. **Backend API** - Security concern, blocks public deployment
+1. ~~**Backend API**~~ ✅ Complete
 2. **Unified Drum Creator** - Core UX improvement
 3. **Unified UI** - Consistency, polish
-4. **Advanced Synthesis** - Power user features
+4. **Advanced Synthesis** - Partially complete (LFOs, MIDI done)
 
 ## Dependencies
 
@@ -533,5 +505,5 @@ Advanced Synthesis ────────────────────�
 
 ---
 
-**Last Updated**: December 2025  
-**Status**: Planning
+**Last Updated**: January 2026  
+**Status**: Active development

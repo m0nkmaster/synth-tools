@@ -31,7 +31,8 @@ All processing runs client-side using Web Audio API and ffmpeg.wasm.
 | Runtime | Bun |
 | UI | Vite + React 18 + TypeScript + MUI |
 | Audio | ffmpeg.wasm + Web Audio API |
-| AI | OpenAI GPT / Google Gemini |
+| AI | OpenAI / Google Gemini / Anthropic Claude |
+| API Server | Bun HTTP (port 3001) |
 | Testing | Vitest |
 | Linting | ESLint 9 |
 
@@ -39,7 +40,7 @@ All processing runs client-side using Web Audio API and ffmpeg.wasm.
 
 ```bash
 bun install
-bun dev           # localhost:5173
+bun run dev:all   # Frontend + API server
 bun test
 bun run lint
 ```
@@ -47,6 +48,10 @@ bun run lint
 ## Project Structure
 
 ```
+server/
+├── index.ts            # Bun HTTP server, routes
+└── ai-handler.ts       # AI provider abstraction
+
 src/
 ├── audio/              # Core audio (pure TypeScript)
 │   ├── aiff.ts         # AIFF parsing/encoding
@@ -54,6 +59,7 @@ src/
 │   ├── ffmpeg.ts       # FFmpeg.wasm wrapper
 │   ├── classify.ts     # Audio classification
 │   ├── pitch.ts        # Pitch detection
+│   ├── synthCore.ts    # Shared audio graph functions
 │   ├── synthesizer.ts  # Offline synthesis
 │   └── realtimeSynth.ts # Live MIDI synthesis
 ├── components/         # React components
@@ -69,10 +75,10 @@ src/
 │   ├── USBBrowser.tsx
 │   └── VisualNodeSynth.tsx
 ├── services/           # External APIs
-│   └── ai.ts           # OpenAI/Gemini integration
+│   └── ai.ts           # Client-side AI (calls /api)
 ├── types/              # TypeScript types
 │   ├── types.ts        # Core types
-│   └── soundConfig.ts  # Synthesis config
+│   └── soundConfig.ts  # Synthesis config + Zod schemas
 ├── utils/              # Utilities
 ├── config.ts           # Configuration constants
 └── constants.ts        # Re-exported constants
@@ -111,13 +117,15 @@ OPZ: {
 ## Commands
 
 ```bash
-bun install       # Install dependencies
-bun dev           # Dev server
-bun run build     # Production build
-bun test          # Run tests
-bun test --watch  # Watch mode
-bun run lint      # Check linting
-bun run lint:fix  # Auto-fix lint issues
+bun install        # Install dependencies
+bun run dev:all    # Frontend + API server (recommended)
+bun dev            # Frontend only
+bun run dev:server # API server only
+bun run build      # Production build
+bun test           # Run tests
+bun test --watch   # Watch mode
+bun run lint       # Check linting
+bun run lint:fix   # Auto-fix lint issues
 ```
 
 ## Core Principles

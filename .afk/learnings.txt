@@ -1,0 +1,261 @@
+## Story: add-layer-lfo-enums
+
+- Enums in soundConfig.ts are defined using `z.enum()` from Zod and exported directly with `export const`
+- Enums are placed in the "Enums" section at the top of the file (around line 9-22)
+- All enums follow the pattern: `export const enumName = z.enum(['value1', 'value2', ...])`
+- Tests pass without any changes needed - the enums are purely type definitions
+- The codebase uses strict TypeScript and Zod for validation
+
+## Story: add-layer-lfo-bounds
+
+- BOUNDS object is defined in soundConfig.ts in the "Parameter Bounds (centralized)" section (around line 30-130)
+- BOUNDS structure uses nested objects: `timing: { duration: { min, max }, bpm: { min, max } }`
+- New bounds sections can be added directly to BOUNDS object (e.g., `layer: { pan: { min, max } }`, `layerLfo: { ... }`)
+- BOUNDS is re-exported from src/utils/validation.ts, making it accessible throughout the codebase
+- All bounds follow the pattern: `{ min: number, max: number }` with descriptive comments
+- Tests verify bounds are accessible via BOUNDS exports (validation.test.ts)
+- Explicit tests for new bounds (timing.bpm, layer.pan, layerLfo) were added to validation.test.ts to verify accessibility
+
+## Story: create-layer-lfo-schema
+
+- Zod schemas are created using `z.object()` and placed in the "Sub-schemas" section (around line 144-360)
+- Schemas use BOUNDS for min/max validation: `z.number().min(BOUNDS.layerLfo.frequency.min).max(BOUNDS.layerLfo.frequency.max)`
+- Optional fields use `.optional()`: `delay: z.number().min(...).max(...).optional()`
+- Default values use `.default()`: `sync: lfoSyncModeEnum.default('free')`
+- Complex validation (like conditional requirements) uses `.refine()` with a predicate function and error message
+- Schemas should be exported with `export const` if they'll be used elsewhere (prevents lint errors)
+- Validation tests go in `src/utils/validation.test.ts` and import schemas directly from `soundConfig.ts`
+- The pattern for conditional validation: `.refine((data) => condition, { message: '...', path: ['field'] })`
+
+## Story: update-layer-schema-with-lfos
+
+- Schema definition order matters - schemas must be defined before they're referenced (layerLfoSchema must come before layerSchema)
+- When adding fields that reference other schemas, ensure referenced schemas are defined first to avoid "Cannot access before initialization" errors
+- Multiple `.refine()` calls can be chained on a schema: `.refine(...).refine(...)`
+- Validation refinements check array contents using `.some()`: `data.lfos.some(lfo => lfo.target === 'fmIndex')`
+- The `path` in refine error messages should point to the field being validated (e.g., `path: ['lfos']` for LFO array validation)
+- Optional array fields use `.optional()`: `lfos: z.array(layerLfoSchema).max(2).optional()`
+- Array max length validation uses `.max()`: `z.array(schema).max(2)`
+
+## Story: update-timing-schema-with-bpm
+
+- Adding optional fields to existing schemas is straightforward: use `.optional()` on the field definition
+- Optional fields maintain backwards compatibility - existing configs without the field will still validate
+- Bounds for optional fields should already exist in BOUNDS object (timing.bpm was added in a previous story)
+- The pattern for optional numeric fields: `fieldName: z.number().min(BOUNDS.section.field.min).max(BOUNDS.section.field.max).optional()`
+- No additional validation tests needed if the field is truly optional and bounds are already tested
+
+## Story: add-layer-lfo-type-export
+
+- Type exports are added in the "Derived Types" section (around line 442-451) using `z.infer<typeof schemaName>`
+- Type exports follow the pattern: `export type TypeName = z.infer<typeof schemaName>`
+- Types should be placed logically near related types (LayerLFOConfig placed after LFOConfig since they're related)
+- No additional tests needed - TypeScript compilation verifies the type export is correct
+
+## Story: create-layer-lfo-function-gain-target
+
+- Layer LFO functions follow similar pattern to global LFO (createLFO) but operate on layer-specific nodes
+- Function signature: `createLayerLFO(ctx, lfo, layerGainNode, layerFilterNode, oscillatorSources, startTime, bpm?)`
+- Returns `{ sources: AudioScheduledSourceNode[]; outputNode: AudioNode | null }` - same pattern as createLFO
+- For gain target: connect scaled LFO to layerGainNode.gain AudioParam (adds modulation to existing gain value)
+- LFO gain envelope (delay/fade) is created separately and connected before routing to target
+- Random LFO waveform uses BufferSource with loop=true, regular waveforms use OscillatorNode
+- Sync modes: free/retrigger use frequency directly, tempo sync calculates from BPM (implemented structure, full sync handling in later story)
+- Import LayerLFOConfig type from soundConfig.ts: `import type { LayerLFOConfig } from '../types/soundConfig'`
+- Function placed after createLFO function in synthCore.ts (around line 1089+) for logical grouping
+
+## Story: implement-layer-lfo-filter-target
+
+- Filter target modulation follows the same pattern as global LFO filter modulation (lines 1056-1064)
+- Pattern: create filterGain node, set gain.value to `filterNode.frequency.value * safeDepth`, connect lfoGain -> filterGain -> filterNode.frequency
+- Filter target only works when layerFilterNode is provided (null check required)
+- Modulation scales by base frequency and depth to ensure proportional effect (wah/auto-wah)
+- Returns `{ sources, outputNode: null }` - filter modulation doesn't change signal routing
+
+## Story: implement-layer-lfo-pitch-target
+
+- Pitch target modulation follows the same pattern as global LFO pitch modulation (lines 1040-1054)
+- Pattern: create detuneGain node, set gain.value to `safeDepth * 100` (depth 1 = 100 cents = 1 semitone), connect lfoGain -> detuneGain -> oscillatorSource.detune
+- Must iterate through oscillatorSources array and connect to each OscillatorNode's detune AudioParam
+- Only connect to OscillatorNode instances (check with `instanceof OscillatorNode`) - other AudioScheduledSourceNode types (like BufferSource for random LFO) don't have detune
+- Creates vibrato effect by modulating oscillator pitch
+- Returns `{ sources, outputNode: null }` - pitch modulation doesn't change signal routing
+
+## Story: implement-lfo-sync-modes
+
+- Sync mode handling: default to 'free' if not specified using `lfo.sync ?? 'free'` for defensive programming
+- Free mode: LFO starts at startTime with natural phase (oscillators naturally start at phase 0 in Web Audio API)
+- Retrigger mode: Same as free (phase 0 at startTime) - oscillators always start at phase 0 when `.start()` is called
+- Tempo sync: Calculate frequency using formula `(bpm/60) / (4 * tempoMultiplier)` where bpm defaults to 120 if not provided
+- Tempo sync frequency calculation happens before creating oscillator, so the calculated frequency is used for both OscillatorNode and BufferSource (random waveform)
+- Sync mode is read from `lfo.sync` and defaults to 'free' per schema, but defensive check ensures runtime safety
+- All sync modes start the LFO source at `startTime` - the difference is only in frequency calculation (tempo vs direct frequency)
+
+## Story: integrate-layer-lfos-static-synth
+
+- Layer LFO integration happens after layer gain is created but before pushing to layerResults array
+- Must reuse existing layerFilter node (created earlier in the signal chain) rather than creating a new one
+- Store layerFilter in a variable (`let layerFilter: BiquadFilterNode | null = null`) before conditional creation to reuse for LFO processing
+- Import createLayerLFO from synthCore: `import { ..., createLayerLFO, ... } from './synthCore'`
+- Pass config.timing.bpm (which may be undefined) to createLayerLFO - function handles undefined with fallback to 120 BPM
+- Track LFO sources in allSources array for cleanup: `allSources.push(...lfoResult.sources)`
+- Most LFO targets return `outputNode: null` (gain, filter, pitch) - only pan target (not yet implemented) returns a new output node
+- LFO processing order: after filter and saturation are connected, but before layerGain is connected to mixer (in Pass 2)
+- Layer LFOs modulate layer-specific nodes (layerGain, layerFilter, oscillatorSources) rather than global nodes
+
+## Story: integrate-layer-lfos-realtime-synth
+
+- Realtime synth uses two-pass processing: Pass 1 creates layers and stores in layerInfos, Pass 2 wires FM routing
+- Layer LFO integration happens in Pass 1, after layerOutput.connect(layerGain) but before pushing to layerInfos array
+- Must store layerFilter in a variable (`let layerFilter: BiquadFilterNode | null = null`) before conditional creation to reuse for LFO processing
+- Import createLayerLFO from synthCore: `import { ..., createLayerLFO, ... } from './synthCore'`
+- Pass this.config.timing.bpm (which may be undefined) to createLayerLFO - function handles undefined with fallback to 120 BPM
+- Track LFO sources in lfoSources array (separate from allSources) for per-voice cleanup: `lfoSources.push(...lfoResult.sources)`
+- lfoSources array is already tracked in ActiveVoice interface and returned from createVoice
+- releaseVoice function already stops LFO sources - no additional cleanup needed
+- Layer LFOs are per-voice (each MIDI note gets its own LFO instances), unlike static synth where LFOs are global to the entire synthesis
+- outputNode handling is tracked but rarely used (only pan target returns a new output node) - in realtime synth, layerOutput is already connected to layerGain before LFO processing
+
+## Story: add-per-layer-pan-support
+
+- Helper function `createLayerPanner` follows the pattern of other helper functions in synthCore.ts (createFilter, createSaturation)
+- Function returns `StereoPannerNode | null` - null when pan is undefined, StereoPannerNode when pan is defined
+- Pan value is clamped to BOUNDS.layer.pan range (-1 to 1) using Math.max/min
+- Panner is inserted into signal chain after saturation, before layer gain (matches acceptance criteria)
+- In static synth: panner is inserted between saturation and layerGain, updating the `chain` variable
+- In realtime synth: panner is inserted between saturation and layerGain, updating the `layerOutput` variable
+- Both synthesizers check `layer.pan !== undefined` before creating panner (optional field handling)
+- Pan field already exists in layer schema (soundConfig.ts line 292) - no schema changes needed
+- Pattern: create helper function in synthCore.ts, import in both synthesizers, insert into signal chain at correct position
+
+## Story: implement-layer-lfo-pan-target
+
+- Pan target requires adding `layerPanner` parameter to `createLayerLFO` function signature (optional, defaults to null)
+- Pan target creates panner if it doesn't exist (when pan target is used but layer.pan not set), otherwise uses existing panner
+- Pan modulation uses depth * 1.0 scaling (full pan range modulation) - creates auto-pan effect
+- Pan target returns panner as outputNode (replaces layer output) - this is the only target that changes signal routing
+- In static synth: track panner separately (`let layerPanner: StereoPannerNode | null = null`) and pass to createLayerLFO
+- In realtime synth: same pattern - track panner separately and pass to createLayerLFO
+- Both synthesizers check if returned outputNode is different from current chain/layerOutput before reconnecting (prevents unnecessary disconnects)
+- When panner already exists and pan target is used, modulate existing panner and return it (synthesizer handles routing check)
+- Pattern: add optional parameter to createLayerLFO, create panner if needed, modulate pan parameter, return panner as outputNode
+
+## Story: implement-layer-lfo-fmindex-target
+
+- fmIndex target requires adding `fmModulationOutput` parameter to `createLayerLFO` function signature (optional GainNode, defaults to null)
+- createFMLayer already exposes modulationOutput gain node in FMLayerResult interface - no changes needed to createFMLayer
+- fmIndex target modulates fmModulationOutput.gain with depth scaling (same pattern as gain target)
+- Schema validation already ensures fmIndex target only works for FM layers (refine check in layerSchema)
+- In static synth: pass `isFMLayerResult(result) ? result.modulationOutput : null` to createLayerLFO
+- In realtime synth: same pattern - pass FM modulation output when layer is FM
+- Pattern: add optional parameter to createLayerLFO, check if provided, modulate gain parameter, return null outputNode (doesn't change signal routing)
+
+## Story: implement-layer-lfo-filterq-target
+
+- filterQ target modulates layerFilterNode.Q with depth * baseQ scaling (similar pattern to filter target which modulates frequency)
+- filterQ target only works when layerFilterNode exists (already handled by nullable parameter in createLayerLFO signature)
+- Schema validation already ensures filterQ target only works when filter exists (refine check in layerSchema checks for 'filter' or 'filterQ' targets)
+- filterQ target was already added to layerLfoTargetEnum schema in previous story - no schema changes needed
+- Pattern: check if layerFilterNode exists, get base Q value from layerFilterNode.Q.value, create gain node with depth * baseQ scaling, connect to Q parameter
+- Returns null outputNode (doesn't change signal routing) - same pattern as filter, gain, pitch, and fmIndex targets
+- Creates dynamic resonance modulation (wah-like effect) by modulating filter Q parameter
+
+## Story: create-layer-lfo-editor-component
+
+- LayerLFOEditor component follows TE design patterns from SynthesizerUI (MiniKnob, Btn, select dropdowns)
+- Component needs React import explicitly (not auto-imported in this codebase)
+- Target filtering logic: gain/pitch/pan always available, filter/filterQ only when layer.filter exists, fmIndex only for FM layers
+- Tempo multiplier dropdown shows musical note values (1/16, 1/8, 1/4, 1/2, 1, 2, 4, 8, 16 bars)
+- Frequency slider shown when sync != 'tempo', tempo multiplier dropdown shown when sync == 'tempo'
+- Component clears tempoMultiplier when sync changes away from 'tempo' (prevents invalid state)
+- Tests verify component structure and type compatibility (no DOM rendering needed for basic validation)
+
+## Story: add-lfo-section-to-layer-panel
+
+- Collapsible sections in LayerPanel use local useState for show/hide state (similar to showMetadata in main component)
+- Collapse component from @mui/material is already imported and used for metadata section
+- LFO section placed after layer type-specific modules but before closing of selected layer content
+- Default LFO created with: waveform: 'sine', frequency: 1, depth: 0.5, target: 'gain', sync: 'free'
+- Badge showing LFO count displayed next to section title when collapsed (only shown when lfos.length > 0)
+- '+ Add LFO' button disabled when lfos.length >= 2 (max 2 LFOs per layer enforced by schema)
+- Remove button handled by LayerLFOEditor component (onRemove callback)
+- When removing last LFO, set lfos to undefined (not empty array) to match schema optionality
+- LayerLFOEditor imported from '../components/LayerLFOEditor' and passed layer, lfo, onUpdate, onRemove props
+
+## Story: add-bpm-control-to-timing-section
+
+- BPM field already exists in timing schema as optional (soundConfig.ts line 409) - no schema changes needed
+- Timing section is in WAVEFORM panel header (SynthesizerUI.tsx around line 2116-2126)
+- updateBPM function follows same pattern as updateDuration: `setConfig({ ...config, timing: { ...config.timing, bpm } })`
+- BPM input field uses type="number" with min/max attributes (20-300) matching BOUNDS.timing.bpm
+- Input field handles optional value: empty string sets to undefined, validates range before updating
+- BPM input placed below duration slider in timing section for logical grouping
+- Input styling matches existing TE design system (border, borderRadius, padding, colors from TE tokens)
+
+## Story: update-ai-schema-prompt-layer-lfos
+
+- generateSchemaPrompt function uses template literals with enumStr() and range() helpers to auto-generate schema strings
+- Layer schema updates require adding fields in the correct position within the layers array definition
+- Pan field added after gain, before envelope (logical grouping with other layer-level parameters)
+- LFOs array added after karplus, before closing brace (placed at end of layer type-specific configs)
+- LFO schema includes all fields: waveform (enum), frequency (range), depth (range), target (enum), delay (optional range), fade (optional range), sync (enum with default), tempoMultiplier (optional range, only when sync='tempo')
+- Timing schema bpm field added as optional with range bounds and descriptive comment
+- Schema prompt uses descriptive comments in parentheses to guide AI (e.g., "optional: for tempo-synced LFOs", "max 2 LFOs per layer")
+- All enum values and bounds are auto-generated from Zod schemas and BOUNDS object - no manual duplication needed
+
+## Story: update-ai-parameter-guide-layer-lfos
+
+- generateParameterGuide function is in soundConfig.ts (around line 756) and generates human-readable parameter descriptions for AI prompts
+- PER-LAYER LFOs section added after PER-LAYER PROCESSING section and before GLOBAL PROCESSING (logical grouping)
+- Section documents all targets with descriptive names: gain=tremolo, filter=wah, pitch=vibrato, pan=stereo movement, fmIndex=FM depth modulation, filterQ=resonance modulation
+- Target descriptions include typical depth ranges (e.g., gain=0.3-0.6, pitch=0.02-0.05 for subtle vibrato)
+- Sync modes documented: free=continuous (default), retrigger=restarts on note, tempo=tempo-synced (requires timing.bpm)
+- Tempo sync formula documented: frequency = (bpm/60) / (4 × tempoMultiplier) with typical multiplier values (1=1 bar, 0.25=quarter note, 0.0625=1/16th note)
+- All parameter ranges use range() helper with BOUNDS object - no manual duplication needed
+- Guide uses descriptive comments explaining musical effects (e.g., "tremolo", "wah", "vibrato") to help AI understand use cases
+
+## Story: add-layer-lfo-unit-tests
+
+- Test file created at src/audio/layerLfo.test.ts following vitest patterns from synthesizer.test.ts
+- Tests use OfflineAudioContext for real Web Audio API testing (not mocked)
+- Property checks (`toHaveProperty`) used instead of instanceof checks to work in test environments where global types may not be available
+- All targets tested: gain, filter, pitch, pan, fmIndex, filterQ with null handling for optional nodes
+- Sync modes tested: free (default), retrigger, tempo with BPM calculation and fallback to 120 BPM
+- Delay and fade envelope tested with various combinations (delay only, fade only, both, zero)
+- Waveform types tested: sine, square, random (BufferSource vs OscillatorNode)
+- Fixed synthCore.ts to use property checks instead of instanceof OscillatorNode/AudioParam for test compatibility: check for 'detune' property and 'value' in detune object
+- Pattern: use `'detune' in source && source.detune && typeof source.detune === 'object' && 'value' in source.detune` instead of `instanceof OscillatorNode` for runtime compatibility
+
+## Story: add-layer-lfo-schema-validation-tests
+
+- Schema validation tests added to existing validation.test.ts file (no need for separate file)
+- Max 2 LFOs per layer enforced by Zod `.max(2)` on array schema - error path includes 'lfos' field
+- fmIndex target validation uses `.refine()` on layerSchema to check if any LFO has fmIndex target and layer type is not 'fm'
+- filter/filterQ target validation uses `.refine()` to check if any LFO has filter/filterQ target and layer.filter is missing
+- tempoMultiplier validation uses `.refine()` on layerLfoSchema to ensure it's only set when sync='tempo'
+- Backwards compatibility tests verify configs without lfos, layer.pan, or timing.bpm still validate correctly (optional fields)
+- Test pattern: create baseConfig with minimal required fields, add layer LFO configs, call validateSoundConfig, check result.valid and error messages
+- Error message checks use `.some()` with path and message matching (e.g., `e.path.includes('lfos') && e.message.toLowerCase().includes('filter')`)
+- Existing example configs (like 808-kick.json) can be used as test fixtures to verify backwards compatibility
+
+## Story: update-example-presets-with-layer-lfos
+
+- Example presets are JSON files in examples/ directory, loaded dynamically via `import.meta.glob('../../examples/*.json')` in SynthesizerUI.tsx
+- Examples are validated during build process - invalid JSON or schema violations cause build to fail
+- Example presets should demonstrate real-world use cases with descriptive metadata (name, category, description, tags)
+- Layer LFO examples should showcase different targets (gain=tremolo, filter=wah, pitch=vibrato, pan=stereo movement) and sync modes (free, retrigger, tempo)
+- Tempo-synced LFO examples require timing.bpm field to be set (e.g., 120 BPM)
+- Multi-LFO examples demonstrate using maximum 2 LFOs per layer with different targets and sync modes
+- Examples follow existing preset structure: synthesis.layers[], envelope, filter, effects, timing, dynamics, metadata
+- Build process automatically includes new example files in dist/assets/ - no manual configuration needed
+
+## Story: verify-backwards-compatibility
+
+- Backwards compatibility tests load example files using Node.js fs module (`readdirSync`, `readFileSync`) since `import.meta.glob` is not available in test environment
+- Tests focus on LFO-related validation errors specifically, not all validation errors (some examples have pre-existing schema issues like invalid category values)
+- Pattern for filtering LFO-related errors: `result.errors.filter(e => e.path.includes('lfos') || e.path.includes('layer') && e.path.includes('pan') || e.path.includes('timing') && e.path.includes('bpm'))`
+- Backwards compatibility verified for: configs without lfos array (optional field), configs without layer.pan (optional field), configs without timing.bpm (optional field)
+- Global LFO still works independently of layer LFOs - both can coexist in the same config
+- Global LFO targets (pitch, filter, amplitude, pan) are separate from layer LFO targets (gain, filter, pitch, pan, fmIndex, filterQ)
+- Example files may have pre-existing validation issues unrelated to layer LFOs (e.g., invalid category enum values) - these should be filtered out when testing backwards compatibility
+- Tests verify that optional fields (lfos, pan, bpm) don't cause validation errors when missing, ensuring existing configs continue to work
