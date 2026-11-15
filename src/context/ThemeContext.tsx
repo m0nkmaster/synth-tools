@@ -15,15 +15,16 @@ const STORAGE_KEY = 'synth-tools-theme-mode';
 export function ThemeContextProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(() => {
     // Default to dark, check localStorage for saved preference
-    if (typeof window !== 'undefined') {
+    try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved === 'light' || saved === 'dark') return saved;
     }
+    catch { /* Storage may be disabled by the browser. */ }
     return 'dark';
   });
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, mode);
+    try { localStorage.setItem(STORAGE_KEY, mode); } catch { /* Keep the theme usable without storage. */ }
     // Update document for any global CSS that needs it
     document.documentElement.setAttribute('data-theme', mode);
   }, [mode]);

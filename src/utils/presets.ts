@@ -38,33 +38,23 @@ export class QuotaExceededError extends PresetStorageError {
 }
 
 /**
- * Check if localStorage is available
- */
-function isLocalStorageAvailable(): boolean {
-  try {
-    const test = '__storage_test__';
-    localStorage.setItem(test, test);
-    localStorage.removeItem(test);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Get preset storage from localStorage
  */
 function getStorage(): PresetStorage {
-  if (!isLocalStorageAvailable()) {
-    throw new PresetStorageError('localStorage is not available');
-  }
-
   try {
     const data = localStorage.getItem(STORAGE_KEY);
     if (!data) {
       return { presets: [], defaultPresetId: '' };
     }
-    return JSON.parse(data) as PresetStorage;
+    const parsed: unknown = JSON.parse(data);
+    if (!parsed || typeof parsed !== 'object' || !('presets' in parsed) ||
+        !Array.isArray(parsed.presets) || !('defaultPresetId' in parsed) ||
+        typeof parsed.defaultPresetId !== 'string' || parsed.presets.some(preset =>
+          !preset || typeof preset.id !== 'string' || typeof preset.name !== 'string' ||
+          !preset.config || typeof preset.config !== 'object')) {
+      throw new Error('Invalid preset storage');
+    }
+    return parsed as PresetStorage;
   } catch (error) {
     throw new PresetStorageError('Failed to read preset storage', error);
   }
@@ -74,10 +64,6 @@ function getStorage(): PresetStorage {
  * Save preset storage to localStorage
  */
 function setStorage(storage: PresetStorage): void {
-  if (!isLocalStorageAvailable()) {
-    throw new PresetStorageError('localStorage is not available');
-  }
-
   try {
     const data = JSON.stringify(storage);
     localStorage.setItem(STORAGE_KEY, data);
@@ -217,9 +203,9 @@ export function getDefaultPreset(): Preset | null {
  * Clear all presets (use with caution)
  */
 export function clearAllPresets(): void {
-  if (!isLocalStorageAvailable()) {
-    throw new PresetStorageError('localStorage is not available');
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (error) {
+    throw new PresetStorageError('Failed to clear preset storage', error);
   }
-
-  localStorage.removeItem(STORAGE_KEY);
 }

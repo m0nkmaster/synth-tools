@@ -1,6 +1,14 @@
-import { useRef, useEffect } from 'react';
-import Editor, { OnMount } from '@monaco-editor/react';
-import type { editor } from 'monaco-editor';
+import Editor, { loader } from '@monaco-editor/react';
+import * as monaco from 'monaco-editor/editor/editor.api.js';
+import 'monaco-editor/language/json/monaco.contribution.js';
+import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
+import JSONWorker from 'monaco-editor/language/json/json.worker.js?worker';
+
+// Bundle the editor and workers so the lockfile also controls browser dependencies.
+self.MonacoEnvironment = {
+  getWorker: (_id, label) => label === 'json' ? new JSONWorker() : new EditorWorker(),
+};
+loader.config({ monaco });
 
 interface JSONEditorProps {
   value: string;
@@ -10,60 +18,13 @@ interface JSONEditorProps {
 }
 
 export function JSONEditor({ value, onChange, onValidationError, height = '600px' }: JSONEditorProps) {
-  const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
-
-  const handleEditorDidMount: OnMount = (editor, monaco) => {
-    editorRef.current = editor;
-
-    // Configure JSON language options
-    monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
-      validate: true,
-      allowComments: false,
-      schemas: [],
-      enableSchemaRequest: false,
-    });
-
-    // Listen for validation errors
-    monaco.editor.onDidChangeMarkers(() => {
-      if (!editorRef.current) return;
-
-      const model = editorRef.current.getModel();
-      if (!model) return;
-
-      const markers = monaco.editor.getModelMarkers({ resource: model.uri });
-      const errors = markers
-        .filter(marker => marker.severity === monaco.MarkerSeverity.Error)
-        .map(marker => marker.message);
-
-      if (onValidationError) {
-        onValidationError(errors);
-      }
-    });
-  };
-
-  const handleEditorChange = (value: string | undefined) => {
-    if (value !== undefined) {
-      onChange(value);
-    }
-  };
-
-  useEffect(() => {
-    // Update editor value when prop changes (for external updates)
-    if (editorRef.current) {
-      const currentValue = editorRef.current.getValue();
-      if (currentValue !== value) {
-        editorRef.current.setValue(value);
-      }
-    }
-  }, [value]);
-
   return (
     <Editor
       height={height}
       defaultLanguage="json"
       value={value}
-      onChange={handleEditorChange}
-      onMount={handleEditorDidMount}
+      onChange={value => { if (value !== undefined) onChange(value); }}
+      onValidate={markers => onValidationError?.(markers.filter(marker => marker.severity === 8).map(marker => marker.message))}
       theme="vs-dark"
       options={{
         minimap: { enabled: false },

@@ -65,9 +65,13 @@
   },
   "metadata": {
     "name": "808 Hi-Hat",
-    "category": "drums",
+    "category": "hihat",
     "description": "Classic TR-808 hi-hat sound",
-    "tags": ["808", "hi-hat", "drum", "closed-hat"]
+    "tags": [
+      "808",
+      "hi-hat",
+      "drum",
+      "closed-hat"
+    ]
   }
 }
-

@@ -1,11 +1,6 @@
 export async function probeDuration(blob: Blob): Promise<number> {
-  // Prefer Web Audio API for quick duration reads; fallback to 0 on failure.
-  if (typeof AudioContext === 'undefined' && typeof (window as any).webkitAudioContext === 'undefined') {
-    return 0;
-  }
-
-  const AudioCtx = AudioContext || (window as any).webkitAudioContext;
-  const ctx = new AudioCtx();
+  if (typeof AudioContext === 'undefined') return 0;
+  const ctx = new AudioContext();
 
   try {
     const buffer = await blob.arrayBuffer();

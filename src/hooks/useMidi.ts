@@ -68,6 +68,7 @@ export function useMidi(options: UseMidiOptions = {}): UseMidiReturn {
   const [lastNote, setLastNote] = useState<MidiNote | null>(null);
   
   const midiAccessRef = useRef<MIDIAccess | null>(null);
+  const heldNotesRef = useRef(new Map<number, MidiNote>());
   const selectedInputRef = useRef<MIDIInput | null>(null);
   
   // Stable callback refs
@@ -84,7 +85,7 @@ export function useMidi(options: UseMidiOptions = {}): UseMidiReturn {
   // Handle MIDI messages
   const handleMidiMessage = useCallback((event: MIDIMessageEvent) => {
     const data = event.data;
-    if (!data || data.length < 2) return;
+    if (!data || data.length < 3) return;
     
     const status = data[0];
     const command = status & 0xf0;
@@ -97,10 +98,12 @@ export function useMidi(options: UseMidiOptions = {}): UseMidiReturn {
         const midiNote: MidiNote = { note, velocity, channel };
         
         if (velocity > 0) {
+          heldNotesRef.current.set(note, midiNote);
           setActiveNotes(prev => new Set(prev).add(note));
           setLastNote(midiNote);
           onNoteOnRef.current?.(midiNote);
         } else {
+          heldNotesRef.current.delete(note);
           // Note On with velocity 0 = Note Off
           setActiveNotes(prev => {
             const next = new Set(prev);
@@ -116,7 +119,7 @@ export function useMidi(options: UseMidiOptions = {}): UseMidiReturn {
         const note = data[1];
         const velocity = data[2];
         const midiNote: MidiNote = { note, velocity, channel };
-        
+        heldNotesRef.current.delete(note);
         setActiveNotes(prev => {
           const next = new Set(prev);
           next.delete(note);
@@ -144,6 +147,12 @@ export function useMidi(options: UseMidiOptions = {}): UseMidiReturn {
     }
   }, []);
 
+  const releaseHeldNotes = useCallback(() => {
+    for (const note of heldNotesRef.current.values()) onNoteOffRef.current?.(note);
+    heldNotesRef.current.clear();
+    setActiveNotes(new Set());
+  }, []);
+
   // Update device list
   const updateDevices = useCallback((access: MIDIAccess) => {
     const inputDevices: MidiDevice[] = [];
@@ -156,7 +165,13 @@ export function useMidi(options: UseMidiOptions = {}): UseMidiReturn {
       });
     });
     setDevices(inputDevices);
-  }, []);
+    if (selectedInputRef.current?.state === 'disconnected') {
+      selectedInputRef.current.onmidimessage = null;
+      selectedInputRef.current = null;
+      releaseHeldNotes();
+      setSelectedDeviceId(null);
+    }
+  }, [releaseHeldNotes]);
 
   // Initialize MIDI
   useEffect(() => {
@@ -165,10 +180,12 @@ export function useMidi(options: UseMidiOptions = {}): UseMidiReturn {
       return;
     }
     
+    let cancelled = false;
     setSupported(true);
     
     navigator.requestMIDIAccess({ sysex: false })
       .then((access) => {
+        if (cancelled) return;
         midiAccessRef.current = access;
         setEnabled(true);
         updateDevices(access);
@@ -183,11 +200,13 @@ export function useMidi(options: UseMidiOptions = {}): UseMidiReturn {
         }
       })
       .catch((err) => {
+        if (cancelled) return;
         setError(err.message || 'Failed to access MIDI devices');
         setEnabled(false);
       });
     
     return () => {
+      cancelled = true;
       if (midiAccessRef.current) {
         midiAccessRef.current.onstatechange = null;
       }
@@ -196,23 +215,8 @@ export function useMidi(options: UseMidiOptions = {}): UseMidiReturn {
 
   // Handle device selection
   const selectDevice = useCallback((deviceId: string | null) => {
-    // Disconnect from previous device
-    if (selectedInputRef.current) {
-      selectedInputRef.current.onmidimessage = null;
-      selectedInputRef.current = null;
-    }
-    
     setSelectedDeviceId(deviceId);
-    setActiveNotes(new Set());
-    
-    if (!deviceId || !midiAccessRef.current) return;
-    
-    const input = midiAccessRef.current.inputs.get(deviceId);
-    if (input) {
-      input.onmidimessage = handleMidiMessage;
-      selectedInputRef.current = input;
-    }
-  }, [handleMidiMessage]);
+  }, []);
 
   // Connect to selected device when it changes
   useEffect(() => {
@@ -227,9 +231,11 @@ export function useMidi(options: UseMidiOptions = {}): UseMidiReturn {
     return () => {
       if (selectedInputRef.current) {
         selectedInputRef.current.onmidimessage = null;
+        selectedInputRef.current = null;
       }
+      releaseHeldNotes();
     };
-  }, [selectedDeviceId, handleMidiMessage]);
+  }, [selectedDeviceId, handleMidiMessage, releaseHeldNotes, devices]);
 
   return {
     supported,

@@ -26,7 +26,7 @@ import DownloadIcon from '@mui/icons-material/Download';
 import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import TuneIcon from '@mui/icons-material/Tune';
 import { useSlices } from '../hooks/useSlices';
-import { createDefaultMetadata, updateMetadataArray, ensureMetadataLength } from '../utils/metadata';
+import { createDefaultMetadata, updateMetadataArray, ensureMetadataLength, removeSliceMetadata } from '../utils/metadata';
 import { formatDuration } from '../utils/audio';
 import type { Slice, DrumMetadata } from '../types';
 import { buildDrumPack } from '../audio/pack';
@@ -200,7 +200,7 @@ function SliceList({
               const roundedSemitone = Math.round(semitoneFromA4);
               const cents = Math.round((semitoneFromA4 - roundedSemitone) * 100);
               const noteNames = ['A', 'A#', 'B', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#'];
-              const octave = Math.floor((roundedSemitone + 48) / 12);
+              const octave = Math.floor((roundedSemitone + 69) / 12) - 1;
               const noteIdx = ((roundedSemitone % 12) + 12) % 12;
               const note = noteNames[noteIdx] + octave;
               const centsStr = cents === 0 ? '' : cents > 0 ? ` +${cents}¢` : ` ${cents}¢`;
@@ -243,8 +243,8 @@ export function DrumCreator() {
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioUrlRef = useRef<string | null>(null);
+  const audioRef = useRef<AudioContext | null>(null);
+  const playbackId = useRef(0);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [metadata, setMetadata] = useState<DrumMetadata>(createDefaultMetadata());
 
@@ -271,28 +271,25 @@ export function DrumCreator() {
   };
 
   const stopAudio = () => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-    }
-    if (audioUrlRef.current) {
-      URL.revokeObjectURL(audioUrlRef.current);
-      audioUrlRef.current = null;
-    }
+    playbackId.current++;
+    const ctx = audioRef.current;
+    audioRef.current = null;
+    if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {});
     setPlayingId(null);
   };
 
   const handlePlay = async (slice: Slice, semitones = 0, volume?: number) => {
+    const wasPlaying = playingId === slice.id;
+    stopAudio();
+    if (wasPlaying) return;
+    const id = playbackId.current;
+    const ac = new AudioContext();
+    audioRef.current = ac;
     try {
-      if (playingId === slice.id) {
-        stopAudio();
-        return;
-      }
-      stopAudio();
-      const blob = slice.playableBlob || slice.file;
-      const arrayBuffer = await blob.arrayBuffer();
-      const ac = new AudioContext();
-      const audioBuffer = await ac.decodeAudioData(arrayBuffer);
+      await ac.resume();
+      const buffer = await (slice.playableBlob || slice.file).arrayBuffer();
+      const audioBuffer = await ac.decodeAudioData(buffer);
+      if (id !== playbackId.current) return;
       const source = ac.createBufferSource();
       const gainNode = ac.createGain();
       source.buffer = audioBuffer;
@@ -301,16 +298,20 @@ export function DrumCreator() {
       source.connect(gainNode);
       gainNode.connect(ac.destination);
       setPlayingId(slice.id);
-      source.onended = () => {
-        ac.close();
-        stopAudio();
-      };
+      source.onended = () => { if (id === playbackId.current) stopAudio(); };
       source.start();
-      audioRef.current = { pause: () => source.stop(), currentTime: 0 } as any;
     } catch (err) {
       console.error('Playback failed', err);
-      stopAudio();
+      if (id === playbackId.current) stopAudio();
     }
+  };
+
+  const handleRemoveSlice = (id: string) => {
+    const index = slices.findIndex(slice => slice.id === id);
+    if (index < 0) return;
+    if (playingId === id) stopAudio();
+    setMetadata(prev => removeSliceMetadata(prev, index));
+    removeSlice(id);
   };
 
   const handleExport = async () => {
@@ -445,7 +446,7 @@ export function DrumCreator() {
 
                 <SliceList
                   slices={slices}
-                  onRemove={removeSlice}
+                  onRemove={handleRemoveSlice}
                   meta={{
                     volume: metadata.volume,
                     pitch: metadata.pitch,

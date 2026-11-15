@@ -1,0 +1,5 @@
+{
+  "extends": "../server/tsconfig.json",
+  "compilerOptions": { "types": ["node", "aws-lambda"], "noEmit": true },
+  "include": ["index.ts"]
+}

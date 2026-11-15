@@ -66,7 +66,7 @@
   },
   "effects": {
     "reverb": {
-      "decay": 6.0,
+      "decay": 5,
       "damping": 0.2,
       "mix": 0.7
     }
@@ -80,9 +80,13 @@
   },
   "metadata": {
     "name": "Atmospheric Drone",
-    "category": "ambient",
+    "category": "pad",
     "description": "Deep atmospheric drone for ambient soundscapes",
-    "tags": ["drone", "ambient", "atmospheric", "soundscape"]
+    "tags": [
+      "drone",
+      "ambient",
+      "atmospheric",
+      "soundscape"
+    ]
   }
 }
-

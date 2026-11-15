@@ -3,13 +3,22 @@ name: CI
 on:
   push:
     branches-ignore: [main]
+  pull_request:
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v1
-      - run: bun install
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+        working-directory: lambda
+      - run: bun run typecheck
       - run: bun run lint
       - run: bun test
+      - run: bun run build
+      - run: bun run build
+        working-directory: lambda

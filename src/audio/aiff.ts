@@ -29,72 +29,37 @@ function writeUInt32BE(buf: Uint8Array, offset: number, value: number) {
 
 export function parseAiff(buf: Uint8Array): AiffParseResult {
   const type = readString(buf, 8, 4);
-  if (readString(buf, 0, 4) !== 'FORM' || (type !== 'AIFF' && type !== 'AIFC')) {
+  if (buf.length < 12 || readString(buf, 0, 4) !== 'FORM' || (type !== 'AIFF' && type !== 'AIFC')) {
     throw new Error('Invalid AIFF/AIFC header');
   }
 
-  const formSize =
-    (buf[4] << 24) | (buf[5] << 16) | (buf[6] << 8) | buf[7];
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const formSize = view.getUint32(4);
+  const end = formSize + 8;
+  if (formSize < 4 || end > buf.length) throw new Error('Invalid AIFF FORM size');
 
   const chunks: ChunkInfo[] = [];
   let pos = 12;
-  const len = buf.length;
-
-  while (pos + 8 <= len) {
+  while (pos < end) {
+    if (pos + 8 > end) throw new Error('Truncated AIFF chunk header');
     const id = readString(buf, pos, 4);
-    const size =
-      (buf[pos + 4] << 24) |
-      (buf[pos + 5] << 16) |
-      (buf[pos + 6] << 8) |
-      buf[pos + 7];
+    const size = view.getUint32(pos + 4);
+    const next = pos + 8 + size + (size % 2);
+    if (next > end) throw new Error(`Truncated AIFF ${id} chunk`);
     chunks.push({ id, offset: pos, size });
-    pos += 8 + size;
-    if (size % 2 === 1) pos += 1; // pad byte
+    pos = next;
   }
 
-  const comm = chunks.find((c) => c.id === 'COMM');
+  const comm = chunks.find(c => c.id === 'COMM');
   if (!comm) throw new Error('Missing COMM chunk');
-  const view = new DataView(
-    buf.buffer,
-    buf.byteOffset + comm.offset,
-    comm.size + 8
-  );
-  // COMM chunk: offset 0-3 = "COMM", 4-7 = size, 8-9 = channels, 10-13 = numFrames
-  const numFrames = view.getUint32(10, false);
-
-  // Parse sample rate from 80-bit extended float (bytes 16-25 from chunk start)
-  // COMM chunk: 0-3="COMM", 4-7=size, 8-9=channels, 10-13=numFrames, 14-15=sampleSize, 16-25=sampleRate
-  let sampleRate: number | undefined;
-  if (comm.size >= 18) {
-    const sampleRateBytes = new Uint8Array(
-      buf.buffer,
-      buf.byteOffset + comm.offset + 16,
-      10
-    );
-    // IEEE 80-bit extended float: sign (1 bit) + exponent (15 bits) + mantissa (64 bits)
-    const sign = (sampleRateBytes[0] & 0x80) ? -1 : 1;
-    const exponent = ((sampleRateBytes[0] & 0x7f) << 8) | sampleRateBytes[1];
-    const expValue = exponent - 16383; // bias
-
-    // Extract mantissa (64 bits, stored as big-endian)
-    // Mantissa is stored as an integer, representing the fractional part
-    let mantissa = 0;
-    for (let i = 2; i < 10; i++) {
-      mantissa = mantissa * 256 + sampleRateBytes[i];
-    }
-
-    // Convert mantissa to fraction: mantissa / 2^64
-    // Value = sign * (1 + mantissa/2^64) * 2^(exponent - 16383)
-    if (expValue >= -1022 && expValue <= 1023 && exponent !== 0) {
-      const mantissaFraction = mantissa / Math.pow(2, 64);
-      sampleRate = sign * (1 + mantissaFraction) * Math.pow(2, expValue);
-      // Round to nearest integer for common sample rates
-      sampleRate = Math.round(sampleRate);
-    } else if (exponent === 0 && mantissa === 0) {
-      // Zero value
-      sampleRate = 0;
-    }
-  }
+  if (comm.size < 18) throw new Error('Invalid COMM chunk size');
+  const numFrames = view.getUint32(comm.offset + 10);
+  const rateOffset = comm.offset + 16;
+  const exponent = view.getUint16(rateOffset);
+  // Extended precision stores the integer bit explicitly, unlike float64.
+  const mantissa = view.getUint32(rateOffset + 2) * 2 ** 32 + view.getUint32(rateOffset + 6);
+  const sampleRate = (exponent & 0x8000 ? -1 : 1) * (mantissa / 2 ** 63) *
+    2 ** ((exponent & 0x7fff || 1) - 16383);
 
   return { chunks, numFrames, formSize, sampleRate };
 }
@@ -122,9 +87,7 @@ function buildDrumMetadataChunk(
     end: positionsEnd,
     octave: metadata.octave,
     pitch: padArray(metadata.pitch ?? [], MAX_SLICES, OPZ_DEFAULTS.PITCH),
-    playmode: format === 'aifc' 
-      ? Array(MAX_SLICES).fill(OPZ_DEFAULTS.PLAYMODE)
-      : padArray(metadata.playmode ?? [], MAX_SLICES, OPZ_DEFAULTS.PLAYMODE),
+    playmode: padArray(metadata.playmode ?? [], MAX_SLICES, OPZ_DEFAULTS.PLAYMODE),
     reverse: padArray(metadata.reverse ?? [], MAX_SLICES, OPZ_DEFAULTS.REVERSE),
     volume: padArray(metadata.volume ?? [], MAX_SLICES, OPZ_DEFAULTS.VOLUME),
     dyna_env: [0, 8192, 0, 8192, 0, 0, 0, 0],
@@ -171,24 +134,21 @@ export function injectDrumMetadata(
   metadata: DrumMetadata,
   format?: 'aiff' | 'aifc'
 ): Uint8Array {
-  const { chunks, formSize } = parseAiff(aiff);
-  const ssndChunk = chunks.find((c) => c.id === 'SSND');
-  const insertPos = ssndChunk ? ssndChunk.offset : aiff.length;
-
-  const metadataChunk = buildDrumMetadataChunk(
-    startFrames,
-    endFrames,
-    metadata,
-    format
-  );
-
-  const result = new Uint8Array(aiff.length + metadataChunk.length);
-  result.set(aiff.slice(0, insertPos), 0);
-  result.set(metadataChunk, insertPos);
-  result.set(aiff.slice(insertPos), insertPos + metadataChunk.length);
-
-  const newFormSize = formSize + metadataChunk.length;
-  writeUInt32BE(result, 4, newFormSize);
-
+  const { chunks } = parseAiff(aiff);
+  const metadataChunk = buildDrumMetadataChunk(startFrames, endFrames, metadata, format);
+  // Replace our metadata, preserving unrelated application chunks.
+  const parts: Uint8Array[] = chunks
+    .filter(c => c.id !== 'APPL' || readString(aiff, c.offset + 8, 4) !== 'op-1')
+    .map(c => aiff.slice(c.offset, c.offset + 8 + c.size + (c.size % 2)));
+  const soundIndex = parts.findIndex(part => readString(part, 0, 4) === 'SSND');
+  parts.splice(soundIndex < 0 ? parts.length : soundIndex, 0, metadataChunk);
+  const result = new Uint8Array(12 + parts.reduce((size, part) => size + part.length, 0));
+  result.set(aiff.subarray(0, 12));
+  let offset = 12;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.length;
+  }
+  writeUInt32BE(result, 4, result.length - 8);
   return result;
 }

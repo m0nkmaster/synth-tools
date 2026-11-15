@@ -57,9 +57,13 @@
   },
   "metadata": {
     "name": "Arpeggio Pluck",
-    "category": "pluck",
+    "category": "lead",
     "description": "Bright pluck perfect for fast arpeggios",
-    "tags": ["pluck", "arp", "sequence", "bright"]
+    "tags": [
+      "pluck",
+      "arp",
+      "sequence",
+      "bright"
+    ]
   }
 }
-

@@ -95,7 +95,7 @@ describe('SynthesizerUI Property Tests', () => {
             dynamics: { velocity: 0.8, normalize: true },
             effects: {},
             metadata: {
-              name: emptyName as any,
+              name: emptyName ?? '',
               category: 'other',
               description: 'Test sound',
               tags: [],

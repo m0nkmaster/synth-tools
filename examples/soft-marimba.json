@@ -5,15 +5,21 @@
         "type": "fm",
         "gain": 0.7,
         "fm": {
-          "carrier": 440,
-          "modulatorRatio": 4.2,
-          "modulationIndex": 3.5
+          "ratio": 1,
+          "waveform": "sine",
+          "modulationIndex": 0,
+          "feedback": 0
         },
         "envelope": {
           "attack": 0.001,
           "decay": 1.5,
           "sustain": 0.1,
           "release": 0.8
+        },
+        "oscillator": {
+          "waveform": "sine",
+          "frequency": 440,
+          "detune": 0
         }
       },
       {
@@ -29,6 +35,28 @@
           "decay": 1.2,
           "sustain": 0.08,
           "release": 1.0
+        }
+      },
+      {
+        "type": "fm",
+        "gain": 1,
+        "oscillator": {
+          "waveform": "sine",
+          "frequency": 440,
+          "detune": 0
+        },
+        "fm": {
+          "ratio": 4.2,
+          "waveform": "sine",
+          "modulationIndex": 0.35,
+          "feedback": 0,
+          "modulatesLayer": 0,
+          "envelope": {
+            "attack": 0.001,
+            "decay": 1.5,
+            "sustain": 0.1,
+            "release": 0.8
+          }
         }
       }
     ]
@@ -60,9 +88,13 @@
   },
   "metadata": {
     "name": "Soft Marimba",
-    "category": "percussion",
+    "category": "perc",
     "description": "Gentle wooden marimba sound using FM synthesis",
-    "tags": ["marimba", "percussion", "wooden", "mallet"]
+    "tags": [
+      "marimba",
+      "percussion",
+      "wooden",
+      "mallet"
+    ]
   }
 }
-

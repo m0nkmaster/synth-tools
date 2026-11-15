@@ -61,7 +61,7 @@ export async function synthesizeSound(config: SoundConfig): Promise<AudioBuffer>
       const pitchEnv = layer.oscillator.pitchEnvelope;
       for (const source of result.sources) {
         if (source instanceof OscillatorNode) {
-          applyPitchEnvelope(source.frequency, layerFreq, pitchEnv, 0, config.timing.duration);
+          applyPitchEnvelope(source.frequency, source.frequency.value, pitchEnv, 0, config.timing.duration);
         }
       }
     }
@@ -186,6 +186,10 @@ function applyEnvelope(
   // Use 0.0001 (-80dB) as silence floor instead of 0.001 (-60dB) to prevent hiss
   // exponentialRampToValueAtTime can't target 0, so ensure peakValue is at least SILENCE
   const SILENCE = 0.0001;
+  if (peakValue <= 0) {
+    param.setValueAtTime(0, 0);
+    return;
+  }
   const safePeak = Math.max(SILENCE, peakValue);
 
   param.setValueAtTime(SILENCE, 0);
@@ -223,38 +227,8 @@ function applyFilterEnvelope(param: AudioParam, filter: NonNullable<SoundConfig[
 }
 
 function createLayerFilter(ctx: OfflineAudioContext, filterConfig: NonNullable<SoundConfig['synthesis']['layers'][0]['filter']>, config: SoundConfig): BiquadFilterNode {
-  const filter = ctx.createBiquadFilter();
-  filter.type = filterConfig.type;
-  filter.frequency.value = safeValue(filterConfig.frequency, 1000);
-  filter.Q.value = safeValue(filterConfig.q, 1);
-
-  if (filterConfig.envelope) {
-    const env = filterConfig.envelope;
-    const baseFreq = filterConfig.frequency;
-    const amount = safeValue(env.amount, 0);
-    const sustainLevel = Math.max(0, Math.min(1, env.sustain));
-    const duration = config.timing.duration;
-
-    // Ensure envelope phases don't exceed duration
-    const totalEnvTime = env.attack + env.decay + env.release;
-    const scale = totalEnvTime > duration * 0.95 ? (duration * 0.95) / totalEnvTime : 1;
-    
-    const safeAttack = Math.max(0.001, env.attack * scale);
-    const safeDecay = Math.max(0.001, env.decay * scale);
-    const safeRelease = Math.max(0.001, env.release * scale);
-    const releaseStart = Math.max(safeAttack + safeDecay, duration - safeRelease);
-
-    const startFreq = Math.max(20, baseFreq);
-    const peakFreq = Math.max(20, Math.min(20000, baseFreq + amount));
-    const sustainFreq = Math.max(20, baseFreq + (amount * sustainLevel));
-
-    filter.frequency.setValueAtTime(startFreq, 0);
-    filter.frequency.exponentialRampToValueAtTime(peakFreq, safeAttack);
-    filter.frequency.exponentialRampToValueAtTime(sustainFreq, safeAttack + safeDecay);
-    filter.frequency.setValueAtTime(sustainFreq, releaseStart);
-    filter.frequency.exponentialRampToValueAtTime(startFreq, duration);
-  }
-
+  const filter = createFilter(ctx, filterConfig);
+  if (filterConfig.envelope) applyFilterEnvelope(filter.frequency, filterConfig, config);
   return filter;
 }
 
@@ -275,20 +249,7 @@ function createEffects(ctx: OfflineAudioContext, config: SoundConfig): { input: 
 }
 
 function createGateEffect(ctx: OfflineAudioContext, config: NonNullable<SoundConfig['effects']['gate']>): { input: AudioNode, output: AudioNode } {
-  // Since we are in OfflineAudioContext, we can't easily do real-time signal analysis (no AudioWorklet without external file loading).
-  // However, for synthesized sounds like drums, the 'Gate' usually applies to the Reverb Tail.
-  // A true noise gate analyzes the input level. 
-  // For '80s Snare', it's often a "Gated Reverb" where the reverb is just cut off after a fixed time.
-  // Or it detects silence. 
-  // Given we are generating one-shot sounds, we can approximate a "Gated Reverb" effect 
-  // by simply applying a hard volume envelope at the end of the 'hold' time.
-
-  // But wait, the user might want a real gate that reacts to the signal level.
-  // Implementation of a "Sidechain Gate" is hard in OfflineContext without ScriptProcessor (deprecated) or Worklet.
-  // BUT: We know the trigger time is t=0.
-  // So a Gated Reverb on a snare effectively means:
-  // "Let sound pass for X ms, then silence it."
-
+  // shortcut: a timed gate, use an AudioWorklet if signal-level gating is needed.
   const input = ctx.createGain();
   const output = ctx.createGain();
 
@@ -322,7 +283,7 @@ function normalizeBuffer(buffer: AudioBuffer): void {
     }
   }
 
-  if (maxPeak > 0 && maxPeak !== 1) {
+  if (maxPeak > 0) {
     const scale = 0.95 / maxPeak;
     for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
       const data = buffer.getChannelData(ch);

@@ -3,7 +3,7 @@
  * Generate complete 24-sound drum kits from text prompts
  */
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import {
   Alert,
   Box,
@@ -79,7 +79,11 @@ export default function AIKitGenerator() {
   const [packInfo, setPackInfo] = useState<{ sliceCount: number; totalDuration: number } | null>(null);
   
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const abortRef = useRef(false);
+  const generationRef = useRef(0);
+  useEffect(() => () => {
+    generationRef.current++;
+    void audioCtxRef.current?.close().catch(() => {});
+  }, []);
 
   const playSound = useCallback(async (buffer: AudioBuffer) => {
     if (!audioCtxRef.current) {
@@ -98,7 +102,7 @@ export default function AIKitGenerator() {
   const generate = async () => {
     if (!prompt.trim()) return;
     
-    abortRef.current = false;
+    const generation = ++generationRef.current;
     setError(null);
     setWarnings([]);
     setFinalBlob(null);
@@ -110,6 +114,7 @@ export default function AIKitGenerator() {
     try {
       // Phase 1: Plan the kit (1 API call)
       const plan = await planDrumKit(prompt, provider);
+      if (generation !== generationRef.current) return;
       setKitName(plan.kitName || 'AI Kit');
       
       const initialSounds: GeneratedSound[] = plan.sounds.map(idea => ({
@@ -121,7 +126,7 @@ export default function AIKitGenerator() {
       setSounds(initialSounds);
       setProgress({ current: 0, total: plan.sounds.length });
       
-      if (abortRef.current) return;
+      if (generation !== generationRef.current) return;
       setPhase('generating');
       
       // Phase 2: Generate configs in parallel chunks
@@ -130,9 +135,11 @@ export default function AIKitGenerator() {
       const result = await generateBatchSoundConfigsChunked(
         plan.sounds,
         provider,
-        (completed, total) => setChunkProgress({ current: completed, total })
+        (completed, total) => { if (generation === generationRef.current) setChunkProgress({ current: completed, total }); }
       );
       
+      if (generation !== generationRef.current) return;
+
       // Report any chunk errors as warnings
       if (result.errors.length > 0) {
         const errorMessages = result.errors.map(e => `Chunk ${e.chunkIndex + 1}: ${e.error}`);
@@ -149,7 +156,7 @@ export default function AIKitGenerator() {
       setProgress({ current: plan.sounds.length, total: plan.sounds.length });
       setChunkProgress(null);
       
-      if (abortRef.current) return;
+      if (generation !== generationRef.current) return;
       setPhase('synthesizing');
       
       // Phase 3: Synthesize each sound
@@ -158,18 +165,22 @@ export default function AIKitGenerator() {
         config: result.configs[i],
       }));
       
+      const rendered: Array<{ buffer: AudioBuffer; name: string }> = [];
       for (let i = 0; i < soundsWithConfigs.length; i++) {
-        if (abortRef.current) return;
+        if (generation !== generationRef.current) return;
         
         const sound = soundsWithConfigs[i];
         if (!sound.config) continue;
         
         try {
           const buffer = await synthesizeSound(sound.config);
+          if (generation !== generationRef.current) return;
+          rendered.push({ buffer, name: sound.idea.name });
           setSounds(prev => prev.map((s, idx) => 
             idx === i ? { ...s, buffer, status: 'ready' } : s
           ));
         } catch (err) {
+          if (generation !== generationRef.current) return;
           setSounds(prev => prev.map((s, idx) => 
             idx === i ? { ...s, status: 'error', error: String(err) } : s
           ));
@@ -178,28 +189,25 @@ export default function AIKitGenerator() {
         setProgress(prev => ({ ...prev, current: i + 1 }));
       }
       
-      if (abortRef.current) return;
+      if (generation !== generationRef.current) return;
       setPhase('building');
       
       // Phase 4: Build the pack
-      const finalSounds = await new Promise<GeneratedSound[]>(resolve => {
-        setSounds(prev => {
-          resolve(prev);
-          return prev;
-        });
-      });
-      
-      const validBuffers = finalSounds.filter(s => s.buffer).map(s => s.buffer!);
-      if (validBuffers.length === 0) {
+      if (rendered.length === 0) {
         throw new Error('No sounds were generated successfully');
       }
       
-      const packResult = await buildPack(validBuffers, kitName || 'AI Kit');
+      const packResult = await buildPack(rendered, plan.kitName);
+      if (generation !== generationRef.current) return;
+      if (packResult.sliceCount < rendered.length) {
+        setWarnings(prev => [...prev, `${rendered.length - packResult.sliceCount} sounds omitted to keep the pack under ${OPZ.MAX_DURATION_SECONDS} seconds.`]);
+      }
       setFinalBlob(packResult.blob);
       setPackInfo({ sliceCount: packResult.sliceCount, totalDuration: packResult.totalDuration });
       setPhase('complete');
       
     } catch (err) {
+      if (generation !== generationRef.current) return;
       setError(err instanceof Error ? err.message : String(err));
       setPhase('error');
     }
@@ -309,20 +317,18 @@ export default function AIKitGenerator() {
     return frames / 44100;
   };
 
-  const buildPack = async (buffers: AudioBuffer[], name: string): Promise<{ blob: Blob; sliceCount: number; totalDuration: number }> => {
+  const buildPack = async (rendered: Array<{ buffer: AudioBuffer; name: string }>, name: string): Promise<{ blob: Blob; sliceCount: number; totalDuration: number }> => {
     const slices: Slice[] = [];
     let totalDuration = 0;
     const maxDuration = OPZ.MAX_DURATION_SECONDS;
     
-    for (let i = 0; i < Math.min(buffers.length, OPZ.MAX_SLICES); i++) {
-      const buffer = buffers[i];
-      const sound = sounds[i];
-      const soundName = sound?.idea.name || `Sound ${i + 1}`;
+    for (let i = 0; i < Math.min(rendered.length, OPZ.MAX_SLICES); i++) {
+      const { buffer, name: soundName } = rendered[i];
       const file = audioBufferToWavFile(buffer, soundName);
       const sliceDuration = getWavDuration(file);
       
-      if (totalDuration + sliceDuration > maxDuration && slices.length > 0) {
-        break;
+      if (totalDuration + sliceDuration > maxDuration) {
+        continue;
       }
       
       slices.push({
@@ -364,7 +370,7 @@ export default function AIKitGenerator() {
   };
 
   const cancel = () => {
-    abortRef.current = true;
+    generationRef.current++;
     setPhase('idle');
   };
 

@@ -1,85 +1,13 @@
 # AI Kit Generator
 
-Generate complete OP-Z drum kits from text prompts using AI.
+The generator plans exactly 24 sounds from a description, requests synthesis configs, renders audio locally, and builds an OP-Z pack. Supported providers are OpenAI, Gemini, and Anthropic through the server proxy. Configure `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY` on the server; never expose keys through Vite variables.
 
-## Overview
+## Pipeline
 
-The AI Kit Generator creates 24-sound drum kits from natural language descriptions. It uses AI to plan the kit, generate synthesis configs for each sound, and combines them into a valid OP-Z AIFF file.
+1. Validate a plan with a kit name and 24 named sounds in kick/snare/hihat/tom/perc/fx categories.
+2. Generate configs in parallel chunks of four by default (`VITE_AI_BATCH_CHUNK_SIZE`). A full successful kit uses one planning request and six config requests. Each batch must return exactly its requested count; invalid batches retain empty positions and report errors.
+3. Apply short percussion envelopes and category duration limits, remove reverb/delay, and render each successful sound with Web Audio.
+4. Downmix to mono, trim silence, normalize to 95% peak, and retain sounds that fit the 11.8-second limit. Show a warning when sounds are omitted.
+5. Export mono 16-bit/44.1kHz AIFC (`sowt`), with 24 metadata slots, exclusive contiguous boundaries scaled by 4058, no inserted gaps, and `drum_version: 2`.
 
-## How It Works
-
-1. **Planning Phase** - AI interprets your prompt and designs 24 unique sounds with names, descriptions, and categories (kick, snare, hihat, tom, perc, fx)
-
-2. **Generation Phase** - Each sound idea is sent to AI to generate a complete `SoundConfig` with synthesis parameters, envelopes, filters, and effects
-
-3. **Synthesis Phase** - Each config is rendered to audio using the synthesizer engine
-
-4. **Build Phase** - Uses the proven `buildDrumPack` pipeline:
-   - Each AudioBuffer converted to normalized WAV file
-   - Stereo converted to mono with channel averaging
-   - Each slice normalized to 95% peak for consistent volume
-   - ffmpeg.wasm transcodes to mono 44.1kHz 16-bit AIFF
-   - Proper silence gaps (100ms) added between slices
-   - OP-Z APPL metadata chunk injected with scaled slice boundaries
-
-## Usage
-
-1. Navigate to **AI Kit Generator** from the nav bar
-2. Enter a prompt like "80s inspired kick drums" or "industrial metal percussion"
-3. Select AI provider (Gemini or OpenAI)
-4. Click **GENERATE**
-5. Watch progress as sounds are created
-6. Click any sound to preview
-7. Download the final `.aif` pack
-
-## Requirements
-
-- `VITE_GEMINI_KEY` or `VITE_OPENAI_KEY` environment variable set
-- Sounds are limited to 24 per kit (OP-Z max slices)
-- Total duration capped at 11.8s (OP-Z limit)
-- Individual sounds limited to ~4s
-
-## Architecture
-
-```
-AIKitGenerator.tsx
-├── planKit()              - First AI call to design 24 sounds
-├── generateConfig()       - Individual AI calls for each sound config
-├── audioBufferToWavFile() - Convert AudioBuffer to normalized WAV
-└── buildPack()            - Create slices and call buildDrumPack
-
-pack.ts (existing)
-├── buildDrumPack()        - Main pack building function
-└── transcodeAndConcat()   - ffmpeg.wasm AIFF creation
-
-aiff.ts (existing)
-└── injectDrumMetadata()   - Add OP-Z APPL metadata chunk
-```
-
-## API Calls
-
-- **Planning**: 1 request to generate kit structure (24 sound ideas)
-- **Configs**: 1 batch request to generate all 24 sound configs
-- Total: **2 API calls** per kit generation
-
-## Output Format
-
-Per OP-Z drum format specification:
-- Mono, 16-bit PCM, 44.1kHz AIFF
-- Big-endian audio data
-- FORM/AIFF container with COMM and SSND chunks
-- `APPL` chunk with `op-1` prefix + JSON metadata
-- 100ms gaps between slices
-- Slice boundaries scaled by 4096 (OP-1/OP-Z position format)
-- drum_version: 1 for maximum compatibility
-- playmode: 16384 (one-shot mode for proper playback)
-
-## Sound Design Constraints
-
-Each sound is limited to ensure all 24 fit within 12 seconds:
-- Drums (kick, snare, hihat, tom, perc): max 0.3s duration
-- FX: max 0.5s duration
-- All sounds normalized to 95% peak
-- Reverb/delay effects limited or removed to prevent tail bleed
-- Sharp attacks, short decays for punchy character
-
+The output can contain fewer than 24 sounds if generation fails or the duration budget is exhausted. The rendered sound keeps its planned name even when earlier sounds fail. Cancelling prevents that run from changing a later run; requests already sent to a provider can still finish and be charged.

@@ -358,7 +358,7 @@ const metadataSchema = z.object({
 
 export const soundConfigSchema = z.object({
   synthesis: z.object({
-    layers: z.array(layerSchema).min(1),
+    layers: z.array(layerSchema).min(1).max(8),
   }),
   envelope: envelopeSchema,
   filter: globalFilterSchema.optional(),
@@ -375,6 +375,15 @@ export const soundConfigSchema = z.object({
 
 export type SoundConfig = z.infer<typeof soundConfigSchema>;
 export type Layer = z.infer<typeof layerSchema>;
+
+export function removeSynthesisLayer(layers: Layer[], index: number): Layer[] {
+  return layers.filter((_, i) => i !== index).map(layer => {
+    const target = layer.fm?.modulatesLayer;
+    if (target === undefined) return layer;
+    return { ...layer, fm: { ...layer.fm!, modulatesLayer: target === index ? undefined : target > index ? target - 1 : target } };
+  });
+}
+
 export type Envelope = z.infer<typeof envelopeSchema>;
 export type FilterConfig = z.infer<typeof globalFilterSchema>;
 export type LFOConfig = z.infer<typeof lfoSchema>;

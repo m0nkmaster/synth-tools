@@ -47,6 +47,7 @@ export function useStepSequencer(options: UseStepSequencerOptions = {}): UseStep
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const gateTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stepIndexRef = useRef(0);
   const currentNoteRef = useRef<number | null>(null);
   const stepsRef = useRef(steps);
 
@@ -62,7 +63,7 @@ export function useStepSequencer(options: UseStepSequencerOptions = {}): UseStep
   useEffect(() => { onNoteOffRef.current = onNoteOff; }, [onNoteOff]);
 
   const setStep = useCallback((index: number, note: number | null) => {
-    if (index < 0 || index >= STEP_COUNT) return;
+    if (!Number.isInteger(index) || index < 0 || index >= STEP_COUNT || (note !== null && (!Number.isInteger(note) || note < 0 || note > 127))) return;
     setSteps(prev => {
       const next = [...prev];
       next[index] = { note };
@@ -71,6 +72,7 @@ export function useStepSequencer(options: UseStepSequencerOptions = {}): UseStep
   }, []);
 
   const setTempo = useCallback((bpm: number) => {
+    if (!Number.isFinite(bpm)) return;
     setTempoState(Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, bpm)));
   }, []);
 
@@ -139,10 +141,11 @@ export function useStepSequencer(options: UseStepSequencerOptions = {}): UseStep
   }, [stopCurrentNote]);
 
   const start = useCallback(() => {
-    if (isRunning) return;
+    if (intervalRef.current) return;
     
     setIsRunning(true);
     setCurrentStep(0);
+    stepIndexRef.current = 0;
     
     // Calculate step duration: 60000ms / BPM / 4 (16th notes)
     const stepDuration = 60000 / tempo / 4;
@@ -153,10 +156,11 @@ export function useStepSequencer(options: UseStepSequencerOptions = {}): UseStep
     let step = 0;
     intervalRef.current = setInterval(() => {
       step = (step + 1) % STEP_COUNT;
+      stepIndexRef.current = step;
       setCurrentStep(step);
       playStep(step, stepDuration);
     }, stepDuration);
-  }, [isRunning, tempo, playStep]);
+  }, [tempo, playStep]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -164,11 +168,9 @@ export function useStepSequencer(options: UseStepSequencerOptions = {}): UseStep
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }
-      if (gateTimeoutRef.current) {
-        clearTimeout(gateTimeoutRef.current);
-      }
+      stopCurrentNote();
     };
-  }, []);
+  }, [stopCurrentNote]);
 
   // Update interval when tempo changes while running
   useEffect(() => {
@@ -178,14 +180,15 @@ export function useStepSequencer(options: UseStepSequencerOptions = {}): UseStep
     clearInterval(intervalRef.current);
     
     const stepDuration = 60000 / tempo / 4;
-    let step = currentStep;
+    let step = stepIndexRef.current;
     
     intervalRef.current = setInterval(() => {
       step = (step + 1) % STEP_COUNT;
+      stepIndexRef.current = step;
       setCurrentStep(step);
       playStep(step, stepDuration);
     }, stepDuration);
-  }, [tempo, isRunning, currentStep, playStep]);
+  }, [tempo, isRunning, playStep]);
 
   return {
     steps,

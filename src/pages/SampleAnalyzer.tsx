@@ -3,20 +3,19 @@ import { Alert, Button, Container, Paper, Stack, Typography, Box, useTheme } fro
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import { parseAiff } from '../audio/aiff';
 import { decodePositions } from '../utils/opz';
-import { ensureFFmpeg } from '../audio/ffmpeg';
+import { convertToWav } from '../audio/convert';
+import { z } from 'zod';
 import { TE_COLORS } from '../theme';
 
-type ParsedMetadata = {
-  name: string;
-  octave: number;
-  drumVersion: number;
-  start: number[];
-  end: number[];
-  volume: number[];
-  pitch: number[];
-  reverse: number[];
-  playmode: number[];
-};
+const positions = z.array(z.number().finite().nonnegative()).max(24);
+const packMetadataSchema = z.object({
+  name: z.string(), octave: z.number(), drum_version: z.number(),
+  start: positions, end: positions,
+  volume: positions, pitch: z.array(z.number().finite()).max(24), reverse: positions, playmode: positions,
+}).refine(data => data.start.length === data.end.length &&
+  data.start.every((start, i) => start <= data.end[i]), 'Invalid slice boundaries');
+
+type ParsedMetadata = Omit<z.infer<typeof packMetadataSchema>, 'drum_version'> & { drumVersion: number };
 
 export function SampleAnalyzer() {
   const theme = useTheme();
@@ -30,16 +29,29 @@ export function SampleAnalyzer() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const audioSourceRef = useRef<AudioBufferSourceNode | null>(null);
 
+  const loadId = useRef(0);
+
+  useEffect(() => () => {
+    loadId.current++;
+    audioSourceRef.current?.stop();
+  }, []);
+
   const handleFileSelect = async (selectedFile: File) => {
+    const id = ++loadId.current;
+    audioSourceRef.current?.stop();
+    audioSourceRef.current = null;
     setError(null);
+    setMetadata(null);
+    setAudioBuffer(null);
     setFile(selectedFile);
+    let ac: AudioContext | undefined;
     
     try {
       const buf = await selectedFile.arrayBuffer();
       const uint8 = new Uint8Array(buf);
       const { chunks, numFrames: aiffNumFrames } = parseAiff(uint8);
       
-      const applChunk = chunks.find(c => c.id === 'APPL');
+      const applChunk = chunks.find(c => c.id === 'APPL' && new TextDecoder().decode(uint8.subarray(c.offset + 8, c.offset + 12)) === 'op-1');
       if (!applChunk) throw new Error('No APPL chunk found');
       
       const applData = uint8.slice(applChunk.offset + 8, applChunk.offset + 8 + applChunk.size);
@@ -57,10 +69,11 @@ export function SampleAnalyzer() {
         console.error('Cleaned text:', cleanJson);
         throw new Error(`Invalid JSON in APPL chunk: ${(e as Error).message}`);
       }
+      json = packMetadataSchema.parse(json);
       const startFrames = decodePositions(json.start);
       const endFrames = decodePositions(json.end);
       
-      setMetadata({
+      const parsedMetadata: ParsedMetadata = {
         name: json.name,
         octave: json.octave,
         drumVersion: json.drum_version,
@@ -70,29 +83,24 @@ export function SampleAnalyzer() {
         pitch: json.pitch,
         reverse: json.reverse,
         playmode: json.playmode
-      });
+      };
       
-      const ffmpeg = await ensureFFmpeg();
-      await ffmpeg.writeFile('input.aif', uint8);
-      // Always convert to 44100 Hz (OP-Z standard)
-      const targetSampleRate = 44100;
-      await ffmpeg.exec(['-i', 'input.aif', '-ar', String(targetSampleRate), '-f', 'wav', 'output.wav']);
-      const wavData = await ffmpeg.readFile('output.wav');
-      await ffmpeg.deleteFile('input.aif');
-      await ffmpeg.deleteFile('output.wav');
-      
-      const ac = new AudioContext({ sampleRate: targetSampleRate });
-      const wavArray = wavData as Uint8Array;
-      const audio = await ac.decodeAudioData(wavArray.buffer.slice(0) as ArrayBuffer);
-      
+      const wav = await convertToWav(selectedFile);
+      if (id !== loadId.current) return;
+      ac = new AudioContext({ sampleRate: 44100 });
+      const audio = await ac.decodeAudioData(await wav.arrayBuffer());
+      if (id !== loadId.current) return;
+      setMetadata(parsedMetadata);
       // Positions are stored as frame indices relative to the original AIFF file's frame count
       // Use the original frame count for position calculation, not the decoded buffer length
       // This accounts for any slight differences due to resampling or padding
       setAudioBuffer(audio);
       setOriginalNumFrames(aiffNumFrames);
-      ac.close();
+
     } catch (err) {
-      setError((err as Error).message);
+      if (id === loadId.current) setError((err as Error).message);
+    } finally {
+      await ac?.close().catch(() => {});
     }
   };
 
@@ -104,16 +112,19 @@ export function SampleAnalyzer() {
     }
     const start = metadata.start[idx];
     const end = metadata.end[idx];
-    if (start === 0 && end === 0) return;
+    if (end <= start || !originalNumFrames) return;
     const ac = new AudioContext();
     const source = ac.createBufferSource();
     source.buffer = audioBuffer;
     source.connect(ac.destination);
-    const startTime = start / audioBuffer.sampleRate;
-    const duration = (end - start + 1) / audioBuffer.sampleRate;
+    const startTime = start / originalNumFrames * audioBuffer.duration;
+    const duration = (end - start) / originalNumFrames * audioBuffer.duration;
     source.start(0, startTime, duration);
     audioSourceRef.current = source;
-    source.onended = () => ac.close();
+    source.onended = () => {
+      if (audioSourceRef.current === source) audioSourceRef.current = null;
+      void ac.close().catch(() => {});
+    };
   };
 
   // Theme-aware canvas colors
@@ -149,7 +160,7 @@ export function SampleAnalyzer() {
       const frameEnd = Math.floor((x + 1) * samplesPerPixel);
       const bufferStart = Math.floor(frameStart / bufferToFrameScale);
       const bufferEnd = Math.floor(frameEnd / bufferToFrameScale);
-      let min = 1, max = -1;
+      let min = 0, max = 0;
       for (let i = bufferStart; i < bufferEnd && i < data.length; i++) {
         const v = data[i];
         if (v < min) min = v;
@@ -193,7 +204,7 @@ export function SampleAnalyzer() {
         if (metadata.start[i] === 0 && metadata.end[i] === 0) continue;
         const start = metadata.start[i];
         const end = metadata.end[i];
-        if (clickFrame >= start && clickFrame <= end) {
+        if (clickFrame >= start && clickFrame < end) {
           playSlice(i);
           break;
         }

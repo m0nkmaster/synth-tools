@@ -4,7 +4,8 @@
  */
 
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
-import { handleAIRequest, type AIRequestBody } from '../server/ai-handler';
+import { ZodError } from 'zod';
+import { handleAIRequest } from '../server/ai-handler';
 
 const corsHeaders = {
   'Content-Type': 'application/json',
@@ -40,15 +41,15 @@ export const handler = async (
     event.requestContext.http.method === 'POST'
   ) {
     try {
-      if (!event.body) {
+      if (!event.body || event.body.length > 180_000) {
         return {
           statusCode: 400,
           headers: corsHeaders,
-          body: JSON.stringify({ error: 'Request body required' }),
+          body: JSON.stringify({ error: 'Request body missing or too large' }),
         };
       }
 
-      const body: AIRequestBody = JSON.parse(
+      const body: unknown = JSON.parse(
         event.isBase64Encoded
           ? Buffer.from(event.body, 'base64').toString()
           : event.body
@@ -66,7 +67,7 @@ export const handler = async (
       console.error('AI request error:', message);
 
       return {
-        statusCode: 500,
+        statusCode: error instanceof ZodError || error instanceof SyntaxError ? 400 : 500,
         headers: corsHeaders,
         body: JSON.stringify({ error: message }),
       };

@@ -5,15 +5,21 @@
         "type": "fm",
         "gain": 0.7,
         "fm": {
-          "carrier": 440,
-          "modulatorRatio": 1.41,
-          "modulationIndex": 2.8
+          "ratio": 1,
+          "waveform": "sine",
+          "modulationIndex": 0,
+          "feedback": 0
         },
         "envelope": {
           "attack": 0.002,
           "decay": 1.5,
           "sustain": 0.25,
           "release": 0.8
+        },
+        "oscillator": {
+          "waveform": "sine",
+          "frequency": 440,
+          "detune": 0
         }
       },
       {
@@ -29,6 +35,28 @@
           "decay": 1.2,
           "sustain": 0.15,
           "release": 1.0
+        }
+      },
+      {
+        "type": "fm",
+        "gain": 1,
+        "oscillator": {
+          "waveform": "sine",
+          "frequency": 440,
+          "detune": 0
+        },
+        "fm": {
+          "ratio": 1.41,
+          "waveform": "sine",
+          "modulationIndex": 0.27999999999999997,
+          "feedback": 0,
+          "modulatesLayer": 0,
+          "envelope": {
+            "attack": 0.002,
+            "decay": 1.5,
+            "sustain": 0.25,
+            "release": 0.8
+          }
         }
       }
     ]
@@ -74,9 +102,14 @@
   },
   "metadata": {
     "name": "Rhodes Electric Piano",
-    "category": "keys",
+    "category": "other",
     "description": "Classic Fender Rhodes electric piano with bell-like FM tones",
-    "tags": ["rhodes", "electric-piano", "keys", "fm", "vintage"]
+    "tags": [
+      "rhodes",
+      "electric-piano",
+      "keys",
+      "fm",
+      "vintage"
+    ]
   }
 }
-

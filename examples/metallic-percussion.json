@@ -5,15 +5,21 @@
         "type": "fm",
         "gain": 0.7,
         "fm": {
-          "carrier": 880,
-          "modulatorRatio": 11.3,
-          "modulationIndex": 8.5
+          "ratio": 1,
+          "waveform": "sine",
+          "modulationIndex": 0,
+          "feedback": 0
         },
         "envelope": {
           "attack": 0.001,
           "decay": 0.8,
           "sustain": 0.1,
           "release": 0.3
+        },
+        "oscillator": {
+          "waveform": "sine",
+          "frequency": 880,
+          "detune": 0
         }
       },
       {
@@ -32,6 +38,28 @@
           "decay": 0.05,
           "sustain": 0,
           "release": 0.01
+        }
+      },
+      {
+        "type": "fm",
+        "gain": 1,
+        "oscillator": {
+          "waveform": "sine",
+          "frequency": 880,
+          "detune": 0
+        },
+        "fm": {
+          "ratio": 11.3,
+          "waveform": "sine",
+          "modulationIndex": 0.85,
+          "feedback": 0,
+          "modulatesLayer": 0,
+          "envelope": {
+            "attack": 0.001,
+            "decay": 0.8,
+            "sustain": 0.1,
+            "release": 0.3
+          }
         }
       }
     ]
@@ -58,9 +86,13 @@
   },
   "metadata": {
     "name": "Metallic Percussion",
-    "category": "percussion",
+    "category": "perc",
     "description": "Bright metallic percussion using FM synthesis",
-    "tags": ["metallic", "percussion", "fm", "bell"]
+    "tags": [
+      "metallic",
+      "percussion",
+      "fm",
+      "bell"
+    ]
   }
 }
-

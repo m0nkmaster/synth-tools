@@ -22,7 +22,7 @@
         },
         "saturation": {
           "type": "soft",
-          "drive": 2,
+          "drive": 1,
           "mix": 0.5
         }
       },
@@ -109,4 +109,3 @@
     "fade": 0.22
   }
 }
-

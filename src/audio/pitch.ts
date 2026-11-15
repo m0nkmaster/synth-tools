@@ -1,30 +1,14 @@
-import { ensureFFmpeg } from './ffmpeg';
+import { convertToWav } from './convert';
 import { frequencyToNote, semitonesToPitchParam } from '../utils/audio';
 import { PITCH, AUDIO, FORMATS } from '../config';
 
 export async function detectPitch(file: File): Promise<{ note: string | null; frequency: number | null }> {
+  let ac: AudioContext | undefined;
   try {
-    const ac = new AudioContext();
-    let buf = await file.arrayBuffer();
-    
-    // Convert AIFF with ffmpeg first
     const isAiff = FORMATS.AIFF_EXTENSIONS.some(ext => file.name.toLowerCase().endsWith(ext));
-    if (isAiff) {
-      try {
-        const ffmpeg = await ensureFFmpeg();
-        const inName = `pitch_${Date.now()}.aif`;
-        const outName = `pitch_${Date.now()}.wav`;
-        await ffmpeg.writeFile(inName, new Uint8Array(buf));
-        await ffmpeg.exec(['-i', inName, '-f', 'wav', '-ar', String(AUDIO.SAMPLE_RATE), '-ac', String(AUDIO.CHANNELS), outName]);
-        const wav = await ffmpeg.readFile(outName);
-        await ffmpeg.deleteFile(inName).catch(() => {});
-        await ffmpeg.deleteFile(outName).catch(() => {});
-        buf = (wav as Uint8Array).buffer;
-      } catch {
-        // Continue with original
-      }
-    }
-    
+    const blob = isAiff ? await convertToWav(file) : file;
+    const buf = await blob.arrayBuffer();
+    ac = new AudioContext();
     const audioBuffer = await ac.decodeAudioData(buf);
     const data = audioBuffer.getChannelData(0);
     const sampleRate = audioBuffer.sampleRate;
@@ -40,12 +24,10 @@ export async function detectPitch(file: File): Promise<{ note: string | null; fr
     
     const analyzeLength = Math.min(PITCH.WINDOW_SIZE, data.length - startIdx);
     if (analyzeLength < PITCH.MIN_WINDOW_SIZE) {
-      ac.close();
       return { note: null, frequency: null };
     }
     
-    const freq = autoCorrelate(data.slice(startIdx, startIdx + analyzeLength), sampleRate);
-    ac.close();
+    const freq = detectPitchSamples(data.slice(startIdx, startIdx + analyzeLength), sampleRate);
     
     if (!freq || freq < PITCH.MIN_FREQUENCY || freq > PITCH.MAX_FREQUENCY) {
       return { note: null, frequency: null };
@@ -54,64 +36,39 @@ export async function detectPitch(file: File): Promise<{ note: string | null; fr
     return { note: frequencyToNote(freq), frequency: freq };
   } catch {
     return { note: null, frequency: null };
+  } finally {
+    await ac?.close().catch(() => {});
   }
 }
 
-function autoCorrelate(buffer: Float32Array, sampleRate: number): number | null {
+/** Find the first strong autocorrelation peak, avoiding octave/subharmonic guesses. */
+export function detectPitchSamples(samples: Float32Array, sampleRate: number): number | null {
+  const buffer = samples.subarray(0, PITCH.WINDOW_SIZE);
   const size = buffer.length;
-  let rms = 0;
-  
-  for (let i = 0; i < size; i++) {
-    rms += buffer[i] * buffer[i];
-  }
-  rms = Math.sqrt(rms / size);
-  if (rms < AUDIO.RMS_THRESHOLD) return null;
-  
-  // Normalize
-  const normalized = new Float32Array(size);
-  for (let i = 0; i < size; i++) {
-    normalized[i] = buffer[i] / rms;
-  }
-  
-  const minPeriod = Math.floor(sampleRate / PITCH.MIN_PERIOD_HZ);
-  const maxPeriod = Math.floor(sampleRate / PITCH.MAX_PERIOD_HZ);
-  
-  let bestOffset = -1;
-  let bestCorrelation = -1;
-  
-  for (let offset = minPeriod; offset < Math.min(maxPeriod, size / 2); offset++) {
-    let sum = 0;
-    for (let i = 0; i < size - offset; i++) {
-      sum += normalized[i] * normalized[i + offset];
+  if (size < PITCH.MIN_WINDOW_SIZE || !Number.isFinite(sampleRate) || sampleRate <= 0) return null;
+  let energy = 0;
+  for (const value of buffer) energy += value * value;
+  if (Math.sqrt(energy / size) < AUDIO.RMS_THRESHOLD) return null;
+
+  const minLag = Math.max(2, Math.floor(sampleRate / PITCH.MAX_FREQUENCY));
+  const maxLag = Math.min(Math.ceil(sampleRate / PITCH.MIN_FREQUENCY), Math.floor(size / 2));
+  const correlations = new Float64Array(maxLag + 1);
+  for (let lag = minLag - 1; lag <= maxLag; lag++) {
+    let sum = 0, left = 0, right = 0;
+    for (let i = 0; i < size - lag; i++) {
+      sum += buffer[i] * buffer[i + lag];
+      left += buffer[i] ** 2;
+      right += buffer[i + lag] ** 2;
     }
-    const correlation = sum / (size - offset);
-    
-    if (correlation > bestCorrelation) {
-      bestCorrelation = correlation;
-      bestOffset = offset;
-    }
+    correlations[lag] = left && right ? sum / Math.sqrt(left * right) : 0;
   }
-  
-  if (bestCorrelation > PITCH.AUTOCORR_THRESHOLD && bestOffset > 0) {
-    // Parabolic interpolation for sub-sample accuracy
-    if (bestOffset > minPeriod && bestOffset < maxPeriod - 1) {
-      let y1 = 0;
-      const y2 = bestCorrelation;
-      let y3 = 0;
-      for (let i = 0; i < size - bestOffset - 1; i++) {
-        y1 += normalized[i] * normalized[i + bestOffset - 1];
-        y3 += normalized[i] * normalized[i + bestOffset + 1];
-      }
-      y1 /= (size - bestOffset - 1);
-      y3 /= (size - bestOffset - 1);
-      
-      const a = (y1 + y3 - 2 * y2) / 2;
-      if (a !== 0) {
-        const parabolicOffset = (y1 - y3) / (2 * a);
-        bestOffset += parabolicOffset;
-      }
-    }
-    return sampleRate / bestOffset;
+  for (let lag = minLag; lag < maxLag; lag++) {
+    const [before, peak, after] = [correlations[lag - 1], correlations[lag], correlations[lag + 1]];
+    if (peak < 0.8 || peak <= before || peak < after) continue;
+    const denominator = before - 2 * peak + after;
+    const adjustment = denominator ? 0.5 * (before - after) / denominator : 0;
+    const frequency = sampleRate / (lag + adjustment);
+    return frequency >= PITCH.MIN_FREQUENCY && frequency <= PITCH.MAX_FREQUENCY ? frequency : null;
   }
   return null;
 }

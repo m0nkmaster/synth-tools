@@ -120,8 +120,8 @@ class MockOfflineAudioContext extends MockAudioContext {
   }
 }
 
-global.AudioContext = MockAudioContext as any;
-global.OfflineAudioContext = MockOfflineAudioContext as any;
+global.AudioContext = MockAudioContext as unknown as typeof AudioContext;
+global.OfflineAudioContext = MockOfflineAudioContext as unknown as typeof OfflineAudioContext;
 
 // Mock localStorage
 const localStorageMock = (() => {
@@ -141,7 +141,7 @@ const localStorageMock = (() => {
   };
 })();
 
-global.localStorage = localStorageMock as any;
+global.localStorage = localStorageMock as Storage;
 
 // Mock Blob.arrayBuffer
 if (typeof Blob !== 'undefined' && !Blob.prototype.arrayBuffer) {

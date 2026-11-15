@@ -4,13 +4,12 @@
  * Supports MIDI input for live playing
  */
 
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import { Collapse, Container, Paper, Stack, useMediaQuery } from '@mui/material';
-import { JSONEditor } from '../components/JSONEditor';
 import { ValidationDisplay } from '../components/ValidationDisplay';
 import { useDefaultPreset } from '../hooks/useDefaultPreset';
 import { synthesizeSound } from '../audio/synthesizer';
-import { BOUNDS, waveformEnum, globalFilterTypeEnum, filterTypeEnum, noiseTypeEnum, saturationTypeEnum, lfoWaveformEnum, lfoTargetEnum, distortionTypeEnum } from '../types/soundConfig';
+import { removeSynthesisLayer, parseSoundConfig, BOUNDS, waveformEnum, globalFilterTypeEnum, filterTypeEnum, noiseTypeEnum, saturationTypeEnum, lfoWaveformEnum, lfoTargetEnum, distortionTypeEnum } from '../types/soundConfig';
 import { validateSoundConfigJSON, type ValidationResult } from '../utils/validation';
 import { generateSoundConfig, type AIProvider } from '../services/ai';
 import { useThemeMode } from '../context/ThemeContext';
@@ -20,6 +19,8 @@ import { useMidi, midiNoteToName, type MidiNote } from '../hooks/useMidi';
 import { RealtimeSynth } from '../audio/realtimeSynth';
 import { useStepSequencer, MIDI_NOTES } from '../hooks/useStepSequencer';
 import type { z } from 'zod';
+
+const JSONEditor = lazy(() => import('../components/JSONEditor').then(module => ({ default: module.JSONEditor })));
 
 type Waveform = z.infer<typeof waveformEnum>;
 type FilterType = z.infer<typeof filterTypeEnum>;
@@ -1037,6 +1038,8 @@ export function SynthesizerUI() {
   const [generating, setGenerating] = useState(false);
 
   // Real-time synth for MIDI
+  const previewContextRef = useRef<AudioContext | null>(null);
+  const previewGeneration = useRef(0);
   const realtimeSynthRef = useRef<RealtimeSynth | null>(null);
   const [midiActivity, setMidiActivity] = useState(false);
   const midiActivityTimeout = useRef<ReturnType<typeof setTimeout>>();
@@ -1045,7 +1048,10 @@ export function SynthesizerUI() {
   useEffect(() => {
     realtimeSynthRef.current = new RealtimeSynth(config);
     return () => {
+      previewGeneration.current++;
       realtimeSynthRef.current?.dispose();
+      if (midiActivityTimeout.current) clearTimeout(midiActivityTimeout.current);
+      void previewContextRef.current?.close().catch(() => {});
     };
   }, []);
 
@@ -1203,7 +1209,7 @@ export function SynthesizerUI() {
           try {
             const loadPreset = presetModules[path];
             const module = await loadPreset() as { default: SoundConfig };
-            const presetConfig = module.default;
+            const presetConfig = parseSoundConfig(module.default);
             
             // Use metadata from the file itself
             const name = presetConfig.metadata?.name || path.split('/').pop()?.replace('.json', '') || 'Unknown';
@@ -1242,9 +1248,15 @@ export function SynthesizerUI() {
 
   // Preview buffer generation
   useEffect(() => {
-    const gen = async () => { try { setAudioBuffer(await synthesizeSound(config)); } catch { /* synthesis preview failed silently */ } };
+    let cancelled = false;
+    const gen = async () => {
+      try {
+        const buffer = await synthesizeSound(config);
+        if (!cancelled) setAudioBuffer(buffer);
+      } catch { if (!cancelled) setAudioBuffer(null); }
+    };
     const t = setTimeout(gen, 200);
-    return () => clearTimeout(t);
+    return () => { cancelled = true; clearTimeout(t); };
   }, [config]);
 
   // Track manual changes to config and switch to "Custom" preset
@@ -1260,9 +1272,9 @@ export function SynthesizerUI() {
     const result = validateSoundConfigJSON(newJsonValue);
     setValidationResult(result);
 
-    if (result.valid && !isUpdatingFromUI.current) {
+    if (result.valid && result.data && !isUpdatingFromUI.current) {
       try {
-        const parsedConfig = JSON.parse(newJsonValue) as SoundConfig;
+        const parsedConfig = result.data;
         isUpdatingFromJSON.current = true;
         setConfig(parsedConfig);
         setError(null);
@@ -1283,13 +1295,13 @@ export function SynthesizerUI() {
     let newLayer: LayerType;
     if (type === 'oscillator') newLayer = { ...base, type, oscillator: { waveform: 'sine', frequency: 440, detune: 0 } };
     else if (type === 'noise') newLayer = { ...base, type, noise: { type: 'white' } };
-    else if (type === 'fm') newLayer = { ...base, type, fm: { ratio: 1, waveform: 'sine', modulationIndex: 30, feedback: 0 } };
+    else if (type === 'fm') newLayer = { ...base, type, fm: { ratio: 1, waveform: 'sine', modulationIndex: 0.3, feedback: 0 } };
     else newLayer = { ...base, type, karplus: { frequency: 440, damping: 0.5, inharmonicity: 0 } };
     setConfig({ ...config, synthesis: { ...config.synthesis, layers: [...config.synthesis.layers, newLayer] } });
   };
 
   const removeLayer = (index: number) => {
-    const newLayers = config.synthesis.layers.filter((_, i) => i !== index);
+    const newLayers = removeSynthesisLayer(config.synthesis.layers, index);
     setConfig({ ...config, synthesis: { ...config.synthesis, layers: newLayers } });
     if (selectedLayer >= newLayers.length) setSelectedLayer(Math.max(0, newLayers.length - 1));
   };
@@ -1335,7 +1347,7 @@ export function SynthesizerUI() {
       if (!loadPreset) throw new Error('Preset not found');
       
       const module = await loadPreset() as { default: SoundConfig };
-      const presetConfig = module.default;
+      const presetConfig = parseSoundConfig(module.default);
       
       // Set flag to prevent auto-switch to "Custom"
       isUpdatingFromJSON.current = true;
@@ -1351,6 +1363,7 @@ export function SynthesizerUI() {
 
   // Play sound or sequencer
   const handlePlay = async () => {
+    const generation = ++previewGeneration.current;
     // If sequencer is running, stop it
     if (sequencer.isRunning) {
       sequencer.stop();
@@ -1371,12 +1384,22 @@ export function SynthesizerUI() {
     setError(null);
     try {
       const buffer = await synthesizeSound(config);
+      if (generation !== previewGeneration.current) return;
+      await previewContextRef.current?.close().catch(() => {});
+      if (generation !== previewGeneration.current) return;
       const ctx = new AudioContext();
+      previewContextRef.current = ctx;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(ctx.destination);
       source.start();
-      source.onended = () => setPlaying(false);
+      source.onended = () => {
+        if (previewContextRef.current === ctx) {
+          previewContextRef.current = null;
+          setPlaying(false);
+        }
+        void ctx.close().catch(() => {});
+      };
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Synthesis failed');
       setPlaying(false);
@@ -1444,6 +1467,7 @@ export function SynthesizerUI() {
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: isMobile ? 'space-between' : 'flex-end', flexWrap: 'wrap' }}>
               <button
+                aria-label="Toggle JSON editor"
                 onClick={() => setShowJSONEditor(!showJSONEditor)}
                 style={{
                   padding: isMobile ? '10px 14px' : '6px 10px',
@@ -1980,12 +2004,14 @@ export function SynthesizerUI() {
           </Collapse>
 
           {/* JSON EDITOR - inside same block */}
-          <Collapse in={showJSONEditor}>
+          <Collapse in={showJSONEditor} unmountOnExit>
             <div style={{ padding: isMobile ? 12 : 16, borderTop: `1px solid ${TE.border}` }}>
               <div style={{ fontSize: 8, color: TE.grey, fontWeight: 700, letterSpacing: 1, marginBottom: 8 }}>JSON CONFIGURATION</div>
               <ValidationDisplay result={validationResult} />
               <div style={{ marginTop: validationResult.errors.length > 0 ? 8 : 0 }}>
-                <JSONEditor value={jsonValue} onChange={handleJSONChange} height="300px" />
+                <Suspense fallback={<div>Loading editor…</div>}>
+                  <JSONEditor value={jsonValue} onChange={handleJSONChange} height="300px" />
+                </Suspense>
               </div>
             </div>
           </Collapse>

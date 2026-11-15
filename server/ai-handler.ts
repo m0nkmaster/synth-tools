@@ -2,29 +2,21 @@
  * AI request handler - proxies requests to OpenAI, Gemini, and Anthropic
  */
 
+import { z } from 'zod';
 import { GoogleGenAI } from '@google/genai';
 import Anthropic from '@anthropic-ai/sdk';
 
-export type AIProvider = 'openai' | 'gemini' | 'anthropic';
-export type AIAction = 'generate' | 'batch' | 'plan';
-
-export interface AIRequestBody {
-  provider: AIProvider;
-  action: AIAction;
-  prompt: string;
-  systemPrompt: string;
-  /** For batch generation */
-  ideas?: Array<{ name: string; description: string; category: string }>;
-  /** For kit planning - use JSON schema */
-  jsonSchema?: Record<string, unknown>;
-}
+const requestSchema = z.object({
+  provider: z.enum(['openai', 'gemini', 'anthropic']),
+  action: z.enum(['generate', 'batch', 'plan']).default('generate'),
+  prompt: z.string().trim().min(1).max(32_000),
+  systemPrompt: z.string().trim().min(1).max(64_000),
+  jsonSchema: z.record(z.string(), z.unknown()).optional(),
+});
 
 export interface AIResponse {
   text: string;
 }
-
-// Temperature for Anthropic (OpenAI responses API and Gemini don't support it reliably)
-const ANTHROPIC_TEMPERATURE = 0.7;
 
 function getOpenAIKey(): string {
   const key = process.env.OPENAI_API_KEY;
@@ -43,7 +35,7 @@ function getOpenAIModel(): string {
 }
 
 function getGeminiModel(): string {
-  return process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+  return process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
 }
 
 function getAnthropicKey(): string {
@@ -53,7 +45,7 @@ function getAnthropicKey(): string {
 }
 
 function getAnthropicModel(): string {
-  return process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-20250514';
+  return process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6';
 }
 
 async function callOpenAI(
@@ -64,6 +56,7 @@ async function callOpenAI(
 
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
+    signal: AbortSignal.timeout(80_000),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
@@ -71,6 +64,7 @@ async function callOpenAI(
     body: JSON.stringify({
       model: getOpenAIModel(),
       instructions: systemPrompt,
+      max_output_tokens: 8192,
       input: prompt,
       text: {
         format: { type: 'json_object' },
@@ -98,7 +92,6 @@ async function callOpenAI(
     )?.text;
 
   if (!outputText) {
-    console.error('OpenAI Raw Response:', JSON.stringify(data, null, 2));
     throw new Error('OpenAI: No text generated');
   }
 
@@ -111,14 +104,16 @@ async function callGemini(
   jsonSchema?: Record<string, unknown>
 ): Promise<string> {
   const apiKey = getGeminiKey();
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 80_000 } });
 
   const config: {
     systemInstruction: string;
+    maxOutputTokens: number;
     responseMimeType: string;
     responseJsonSchema?: Record<string, unknown>;
   } = {
     systemInstruction: systemPrompt,
+    maxOutputTokens: 8192,
     responseMimeType: 'application/json',
   };
 
@@ -132,17 +127,9 @@ async function callGemini(
     config,
   });
 
-  let text: string | undefined;
-  if (typeof (response as unknown as { text: () => string }).text === 'function') {
-    text = (response as unknown as { text: () => string }).text();
-  } else if (typeof response.text === 'string') {
-    text = response.text;
-  } else if (response.candidates?.[0]?.content?.parts?.[0]?.text) {
-    text = response.candidates[0].content.parts[0].text;
-  }
+  const text = response.text;
 
   if (!text) {
-    console.error('Gemini Raw Response:', JSON.stringify(response, null, 2));
     throw new Error('Gemini: No text generated');
   }
 
@@ -159,24 +146,22 @@ async function callAnthropic(
     {
       model: getAnthropicModel(),
       max_tokens: 8192,
-      temperature: ANTHROPIC_TEMPERATURE,
       system: systemPrompt,
       messages: [{ role: 'user', content: `${prompt}\n\nReturn raw JSON only, no markdown.` }],
     },
-    { timeout: 120_000 }
+    { timeout: 80_000 }
   );
 
   const textBlock = message.content.find((block) => block.type === 'text');
   if (!textBlock || textBlock.type !== 'text') {
-    console.error('Anthropic Raw Response:', JSON.stringify(message, null, 2));
     throw new Error('Anthropic: No text generated');
   }
 
   return textBlock.text;
 }
 
-export async function handleAIRequest(body: AIRequestBody): Promise<AIResponse> {
-  const { provider, prompt, systemPrompt, jsonSchema } = body;
+export async function handleAIRequest(body: unknown): Promise<AIResponse> {
+  const { provider, prompt, systemPrompt, jsonSchema } = requestSchema.parse(body);
 
   let text: string;
 

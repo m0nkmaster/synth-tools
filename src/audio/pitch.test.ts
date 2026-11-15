@@ -1,3 +1,4 @@
+import { detectPitchSamples } from './pitch';
 import { describe, it, expect } from 'vitest';
 import { semitonesToNote, frequencyToNote, semitonesToPitchParam } from './pitch';
 
@@ -62,5 +63,20 @@ describe('pitch utilities', () => {
       const two = semitonesToPitchParam(2) - 8192;
       expect(two).toBeCloseTo(one * 2, 0);
     });
+  });
+});
+
+describe('sample pitch detection', () => {
+  it('detects tones across the range without selecting an octave below', () => {
+    for (const frequency of [55, 110, 261.63, 440, 880, 1760, 3520]) {
+      const samples = Float32Array.from({ length: 8192 }, (_, i) => Math.sin(2 * Math.PI * frequency * i / 44100));
+      const detected = detectPitchSamples(samples, 44100);
+      expect(detected).not.toBeNull();
+      expect(Math.abs(1200 * Math.log2(detected! / frequency))).toBeLessThan(5);
+    }
+  });
+  it('rejects silence and tiny buffers', () => {
+    expect(detectPitchSamples(new Float32Array(8192), 44100)).toBeNull();
+    expect(detectPitchSamples(new Float32Array([1]), 44100)).toBeNull();
   });
 });

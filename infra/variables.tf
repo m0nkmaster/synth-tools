@@ -54,7 +54,7 @@ variable "openai_model" {
 variable "gemini_model" {
   description = "Google Gemini model version"
   type        = string
-  default     = "gemini-2.0-flash"
+  default     = "gemini-2.5-flash-lite"
 }
 
 variable "anthropic_api_key" {
@@ -72,6 +72,6 @@ variable "anthropic_api_key" {
 variable "anthropic_model" {
   description = "Anthropic Claude model version"
   type        = string
-  default     = "claude-sonnet-4"
+  default     = "claude-sonnet-4-6"
 }
 

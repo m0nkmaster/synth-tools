@@ -304,7 +304,7 @@ describe('Preset Storage Utilities', () => {
       });
 
       expect(() => savePreset('Test', DEFAULT_SOUND_CONFIG)).toThrow(PresetStorageError);
-      expect(() => savePreset('Test', DEFAULT_SOUND_CONFIG)).toThrow('not available');
+      expect(() => savePreset('Test', DEFAULT_SOUND_CONFIG)).toThrow('Failed to read');
 
       // Restore original
       Object.defineProperty(global, 'localStorage', {
@@ -343,9 +343,10 @@ describe('Preset Storage Utilities', () => {
                     type: fc.constantFrom('white', 'pink', 'brown'),
                   }), { nil: undefined }),
                   fm: fc.option(fc.record({
-                    carrier: validFloat(20, 20000),
-                    modulator: validFloat(20, 20000),
-                    modulationIndex: validFloat(0, 1000),
+                    ratio: validFloat(0.1, 16),
+                    waveform: fc.constant('sine' as const),
+                    feedback: validFloat(0, 1),
+                    modulationIndex: validFloat(0, 1),
                   }), { nil: undefined }),
                   karplus: fc.option(fc.record({
                     frequency: validFloat(20, 2000),
@@ -511,5 +512,25 @@ describe('Preset Storage Utilities', () => {
         { numRuns: 100 }
       );
     });
+  });
+});
+
+describe('storage under pressure', () => {
+  beforeEach(() => localStorage.clear());
+  test('can read and clear presets when writes exceed quota', () => {
+    const preset = savePreset('Keep me', DEFAULT_SOUND_CONFIG);
+    const original = localStorage.setItem;
+    localStorage.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
+    try {
+      expect(loadPreset(preset.id).name).toBe('Keep me');
+      expect(() => savePreset('Another', DEFAULT_SOUND_CONFIG)).toThrow(QuotaExceededError);
+      clearAllPresets();
+      expect(listPresets()).toEqual([]);
+    } finally { localStorage.setItem = original; }
+  });
+  test('rejects valid JSON with a broken storage shape without overwriting it', () => {
+    localStorage.setItem('synthTools.synth.presets', '{"presets":null}');
+    expect(() => savePreset('Test', DEFAULT_SOUND_CONFIG)).toThrow(PresetStorageError);
+    expect(localStorage.getItem('synthTools.synth.presets')).toBe('{"presets":null}');
   });
 });

@@ -11,7 +11,7 @@ Synth Tools is a browser-based synthesizer and sample pack toolkit:
 - **Sample Analyzer** — Inspect existing packs
 - **USB Browser** — Direct OP-Z file management
 
-All processing runs client-side using Web Audio API and ffmpeg.wasm.
+Audio processing runs in the browser using Web Audio and ffmpeg.wasm. AI text requests pass through a Bun development server or AWS Lambda; provider keys remain on the server.
 
 ## Documentation
 
@@ -31,8 +31,8 @@ All processing runs client-side using Web Audio API and ffmpeg.wasm.
 | Runtime | Bun |
 | UI | Vite + React 18 + TypeScript + MUI |
 | Audio | ffmpeg.wasm + Web Audio API |
-| AI | OpenAI GPT / Google Gemini |
-| Testing | Vitest |
+| AI | OpenAI / Google Gemini / Anthropic |
+| Testing | Bun test runner; Vitest assertions/UI |
 | Linting | ESLint 9 |
 
 ## Quick Start
@@ -48,7 +48,7 @@ bun run lint
 
 ```
 src/
-├── audio/              # Core audio (pure TypeScript)
+├── audio/              # Audio processing and browser audio adapters
 │   ├── aiff.ts         # AIFF parsing/encoding
 │   ├── pack.ts         # Pack building
 │   ├── ffmpeg.ts       # FFmpeg.wasm wrapper

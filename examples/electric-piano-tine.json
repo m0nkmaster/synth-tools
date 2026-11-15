@@ -5,15 +5,21 @@
         "type": "fm",
         "gain": 0.75,
         "fm": {
-          "carrier": 440,
-          "modulatorRatio": 2.0,
-          "modulationIndex": 1.8
+          "ratio": 1,
+          "waveform": "sine",
+          "modulationIndex": 0,
+          "feedback": 0
         },
         "envelope": {
           "attack": 0.001,
           "decay": 1.2,
           "sustain": 0.2,
           "release": 0.6
+        },
+        "oscillator": {
+          "waveform": "sine",
+          "frequency": 440,
+          "detune": 0
         }
       },
       {
@@ -30,6 +36,28 @@
           "sustain": 0.15,
           "release": 0.8
         }
+      },
+      {
+        "type": "fm",
+        "gain": 1,
+        "oscillator": {
+          "waveform": "sine",
+          "frequency": 440,
+          "detune": 0
+        },
+        "fm": {
+          "ratio": 2.0,
+          "waveform": "sine",
+          "modulationIndex": 0.18,
+          "feedback": 0,
+          "modulatesLayer": 0,
+          "envelope": {
+            "attack": 0.001,
+            "decay": 1.2,
+            "sustain": 0.2,
+            "release": 0.6
+          }
+        }
       }
     ]
   },
@@ -45,11 +73,6 @@
     "q": 0.8
   },
   "effects": {
-    "tremolo": {
-      "rate": 5.5,
-      "depth": 0.25,
-      "mix": 1.0
-    },
     "reverb": {
       "decay": 1.8,
       "damping": 0.5,
@@ -72,9 +95,19 @@
   },
   "metadata": {
     "name": "Electric Piano Tine",
-    "category": "keys",
+    "category": "other",
     "description": "Wurlitzer-style electric piano with tremolo",
-    "tags": ["wurlitzer", "electric-piano", "tine", "keys"]
+    "tags": [
+      "wurlitzer",
+      "electric-piano",
+      "tine",
+      "keys"
+    ]
+  },
+  "lfo": {
+    "waveform": "sine",
+    "frequency": 5.5,
+    "depth": 0.25,
+    "target": "amplitude"
   }
 }
-

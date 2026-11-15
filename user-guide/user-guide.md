@@ -56,12 +56,12 @@ Full-featured Web Audio synthesizer with MIDI support and AI-powered sound desig
 ### AI Generation
 
 1. Enter a text description (e.g., "punchy 808 kick", "ethereal pad", "metallic pluck")
-2. Select provider (OpenAI or Gemini)
+2. Select provider (OpenAI, Gemini, or Anthropic)
 3. Click **Generate**
 4. AI returns a complete SoundConfig
 5. Preview and refine with follow-up prompts
 
-Requires API key in settings.
+Requires a running AI proxy with the selected provider’s API key configured on the server (see README).
 
 ### Export
 
@@ -76,7 +76,7 @@ Generate complete 24-sound drum kits from text descriptions.
 ### Workflow
 
 1. Enter a kit description (e.g., "80s synthwave", "dark techno", "acoustic jazz")
-2. Select AI provider and enter API key
+2. Select the AI provider configured on your server
 3. Click **Generate Kit**
 4. AI plans 24 sounds optimized for OP-Z constraints
 5. Each sound is synthesized in sequence
@@ -332,15 +332,13 @@ Each track has 10 slots (01–10).
 ### AI Features
 
 When using Synthesizer AI or AI Kit Generator:
-- Text prompts are sent to OpenAI or Gemini (your choice)
+- Text prompts are sent through the server proxy to OpenAI, Gemini, or Anthropic (your choice)
 - No audio data is transmitted
-- API keys are stored locally in your browser
+- API keys stay on the server and are not bundled into the browser application
 
 ### Offline Support
 
-Everything works offline except:
-- AI sound generation (requires network)
-- AI kit generation (requires network)
+AI requires a network connection. FFmpeg also needs network access on first load; offline startup is not guaranteed.
 
 ---
 

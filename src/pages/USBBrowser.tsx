@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import {
   Alert,
   Box,
@@ -9,6 +9,8 @@ import {
   Stack,
   Typography
 } from '@mui/material';
+import { parseAiff } from '../audio/aiff';
+import { replaceSlotFile } from '../utils/usb';
 import FolderIcon from '@mui/icons-material/Folder';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import AudioFileIcon from '@mui/icons-material/AudioFile';
@@ -49,28 +51,37 @@ interface SlotData {
 const FACTORY_WARNING = "⚠️ Factory presets (files starting with ~) cannot be detected by browsers. Empty slots may contain factory content.";
 
 export function USBBrowser() {
+  const samplePacksRef = useRef<FSADirectoryHandle | null>(null);
+  const busyRef = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const supported = typeof window !== 'undefined' && 'showDirectoryPicker' in window;
   const [connected, setConnected] = useState(false);
   const [slots, setSlots] = useState<SlotData[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [samplePacksFolderName, setSamplePacksFolderName] = useState<string>('samplepacks');
   const [opzRootName, setOpzRootName] = useState<string>('OP-Z');
 
-  const openInFinder = (track: string, slot: string) => {
+  const openInFinder = async (track: string, slot: string) => {
     const path = `/Volumes/${opzRootName}/${samplePacksFolderName}/${track}/${slot}`;
+    try { await navigator.clipboard.writeText(path); }
+    catch { /* The displayed path remains available to copy manually. */ }
     // Show instructions since we can't open Finder directly
     window.alert(
       `To check this slot in Finder:\n\n` +
       `1. Open Finder\n` +
       `2. Press Cmd+Shift+G\n` +
       `3. Paste this path:\n\n${path}\n\n` +
-      `(Path has been copied to clipboard)`
+      `Select and copy the path above if clipboard access is unavailable.`
     );
-    navigator.clipboard.writeText(path);
   };
 
 
   const checkConnection = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     try {
+      if (!supported) throw new Error('Use a Chromium browser with directory access support.');
       const fsa = window as unknown as WindowWithFSA;
       const handle = await fsa.showDirectoryPicker({ id: 'opz', mode: 'readwrite' });
       
@@ -107,6 +118,7 @@ export function USBBrowser() {
       }
       
       await scanSlots(samplePacksHandle);
+      samplePacksRef.current = samplePacksHandle;
       setConnected(true);
       setError(null);
     } catch (err) {
@@ -121,6 +133,9 @@ export function USBBrowser() {
       } else {
         setError('OP-Z connection failed - check console for details');
       }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   };
 
@@ -156,7 +171,7 @@ export function USBBrowser() {
             for (const entry of sortedEntries) {
               if (entry.kind === 'file') {
                 const name = entry.name;
-                const isAiff = name.endsWith('.aif') || name.endsWith('.aiff');
+                const isAiff = /\.aiff?$/i.test(name);
                 const isEngine = name.endsWith('.engine');
                 const isLink = name.startsWith('~');
                 
@@ -239,6 +254,8 @@ export function USBBrowser() {
   };
 
   const handleUpload = async (slotData: SlotData) => {
+    if (busyRef.current || !samplePacksRef.current) return;
+    if (slotData.file && !window.confirm(`Replace ${slotData.file.name} in ${slotData.track}/${slotData.slot}?`)) return;
     // Warn about potential factory content in empty slots
     if (!slotData.file) {
       const confirmed = window.confirm(
@@ -247,6 +264,8 @@ export function USBBrowser() {
       if (!confirmed) return;
     }
     
+    busyRef.current = true;
+    setBusy(true);
     try {
       const fsa = window as unknown as WindowWithFSA;
       const [fileHandle] = await fsa.showOpenFilePicker({
@@ -254,28 +273,29 @@ export function USBBrowser() {
         multiple: false
       });
       const file = await fileHandle.getFile();
-      const handle = await fsa.showDirectoryPicker({ id: 'opz', mode: 'readwrite' });
-      const samplePacksHandle = await handle.getDirectoryHandle(samplePacksFolderName) as FSADirectoryHandle;
+      parseAiff(new Uint8Array(await file.arrayBuffer()));
+      const samplePacksHandle = samplePacksRef.current;
       const trackHandle = await samplePacksHandle.getDirectoryHandle(slotData.track);
       const slotHandle = await trackHandle.getDirectoryHandle(slotData.slot);
-      const newFileHandle = await slotHandle.getFileHandle(file.name, { create: true });
-      const writable = await (newFileHandle as unknown as { createWritable: () => Promise<WritableStream & { write: (data: ArrayBuffer) => Promise<void>; close: () => Promise<void> }> }).createWritable();
-      await writable.write(await file.arrayBuffer());
-      await writable.close();
+      await replaceSlotFile(slotHandle, file, slotData.file?.name);
       await scanSlots(samplePacksHandle);
       setError(null);
     } catch (err) {
       console.error('Upload failed:', err);
-      setError('Upload failed');
+      setError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   };
 
   const handleDelete = async (slotData: SlotData) => {
-    if (!slotData.file) return;
+    if (!slotData.file || busyRef.current || !samplePacksRef.current) return;
+    if (!window.confirm(`Delete ${slotData.file.name} from ${slotData.track}/${slotData.slot}?`)) return;
+    busyRef.current = true;
+    setBusy(true);
     try {
-      const fsa = window as unknown as WindowWithFSA;
-      const handle = await fsa.showDirectoryPicker({ id: 'opz', mode: 'readwrite' });
-      const samplePacksHandle = await handle.getDirectoryHandle(samplePacksFolderName) as FSADirectoryHandle;
+      const samplePacksHandle = samplePacksRef.current;
       const trackHandle = await samplePacksHandle.getDirectoryHandle(slotData.track);
       const slotHandle = await trackHandle.getDirectoryHandle(slotData.slot);
       await slotHandle.removeEntry(slotData.file.name);
@@ -283,13 +303,13 @@ export function USBBrowser() {
       setError(null);
     } catch (err) {
       console.error('Delete failed:', err);
-      setError('Delete failed');
+      setError(err instanceof Error ? err.message : 'Delete failed');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
   };
 
-  useEffect(() => {
-    checkConnection();
-  }, []);
 
   return (
     <Box sx={{ minHeight: '100vh', position: 'relative' }}>
@@ -304,7 +324,7 @@ export function USBBrowser() {
                   color={connected ? 'success' : 'default'}
                   size="small"
                 />
-                <IconButton size="small" onClick={checkConnection}>
+                <IconButton aria-label="Connect or refresh OP-Z" disabled={busy || !supported} size="small" onClick={checkConnection}>
                   <RefreshIcon />
                 </IconButton>
               </Stack>
@@ -314,7 +334,7 @@ export function USBBrowser() {
 
             {!connected && (
               <Alert severity="info">
-                Connect OP-Z in disk mode and click refresh
+                {supported ? 'Connect OP-Z in disk mode and click refresh' : 'USB browsing requires a Chromium browser with directory access support.'}
               </Alert>
             )}
             
@@ -393,9 +413,11 @@ export function USBBrowser() {
                                 )}
                                 <IconButton
                                   size="small"
+                                  disabled={busy}
+                                  aria-label={`Upload pack to ${track}/${slot}`}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleUpload(slotData);
+                                    void handleUpload(slotData);
                                   }}
                                 >
                                   <CloudUploadIcon fontSize="small" />
@@ -405,7 +427,7 @@ export function USBBrowser() {
                                     size="small"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      handleDelete(slotData);
+                                      void handleDelete(slotData);
                                     }}
                                   >
                                     <DeleteOutlineIcon fontSize="small" />
@@ -491,9 +513,11 @@ export function USBBrowser() {
                                 )}
                                 <IconButton
                                   size="small"
+                                  disabled={busy}
+                                  aria-label={`Upload pack to ${track}/${slot}`}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleUpload(slotData);
+                                    void handleUpload(slotData);
                                   }}
                                 >
                                   <CloudUploadIcon fontSize="small" />
@@ -503,7 +527,7 @@ export function USBBrowser() {
                                     size="small"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      handleDelete(slotData);
+                                      void handleDelete(slotData);
                                     }}
                                   >
                                     <DeleteOutlineIcon fontSize="small" />

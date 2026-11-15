@@ -28,9 +28,11 @@ interface ActiveVoice {
   note: number;
   sources: AudioScheduledSourceNode[];
   gainNode: GainNode;
+  outputNode: AudioNode;
   filterNode?: BiquadFilterNode;
   filterBaseFreq?: number;
   releaseTime: number;
+  envelopes: { param: AudioParam; release: number }[];
   startTime: number;
   lfoSources?: AudioScheduledSourceNode[];
 }
@@ -39,6 +41,7 @@ export class RealtimeSynth {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private effectsInput: AudioNode | null = null;
+  private effectsSources: AudioScheduledSourceNode[] = [];
   private effectsOutput: AudioNode | null = null;
   private activeVoices: Map<number, ActiveVoice> = new Map();
   private config: SoundConfig;
@@ -79,17 +82,24 @@ export class RealtimeSynth {
       }
     }
 
+    this.effectsSources.forEach(source => source.stop());
+
     // Create new effects chain
     const effects = createEffectsChain(this.ctx, this.config.effects);
+    this.effectsSources = effects.sources;
     this.effectsInput = effects.input;
     this.effectsOutput = effects.output;
     effects.output.connect(this.masterGain);
+    for (const voice of this.activeVoices.values()) {
+      voice.outputNode.disconnect();
+      voice.outputNode.connect(effects.input);
+    }
   }
 
   updateConfig(config: SoundConfig): void {
+    const effectsChanged = JSON.stringify(this.config.effects) !== JSON.stringify(config.effects);
     this.config = config;
-    // Rebuild effects chain when config changes
-    this.rebuildEffectsChain();
+    if (effectsChanged) this.rebuildEffectsChain();
   }
 
   noteOn(note: number, velocity: number): void {
@@ -131,9 +141,11 @@ export class RealtimeSynth {
       note,
       sources: voice.sources,
       gainNode: voice.gainNode,
+      outputNode: voice.outputNode,
       filterNode: voice.filterNode,
       filterBaseFreq: voice.filterBaseFreq,
       releaseTime: voice.releaseTime,
+      envelopes: voice.envelopes,
       lfoSources: voice.lfoSources,
       startTime: now,
     });
@@ -156,6 +168,7 @@ export class RealtimeSynth {
     const gainNode = ctx.createGain();
     const allSources: AudioScheduledSourceNode[] = [];
     const lfoSources: AudioScheduledSourceNode[] = [];
+    const envelopes: ActiveVoice["envelopes"] = [];
     let filterNode: BiquadFilterNode | undefined;
     let filterBaseFreq: number | undefined;
 
@@ -189,6 +202,7 @@ export class RealtimeSynth {
       // Track FM layers for routing
       if (isFMLayerResult(result)) {
         fmLayerResults.set(i, result);
+        if (layer.fm?.envelope) envelopes.push({ param: result.modulationOutput.gain, release: layer.fm.envelope.release });
       }
 
       // Apply pitch envelope to oscillator sources
@@ -196,7 +210,7 @@ export class RealtimeSynth {
         const pitchEnv = layer.oscillator.pitchEnvelope;
         for (const source of result.sources) {
           if (source instanceof OscillatorNode) {
-            applyPitchEnvelopeRealtime(source.frequency, frequency, pitchEnv, startTime);
+            applyPitchEnvelopeRealtime(source.frequency, source.frequency.value, pitchEnv, startTime);
           }
         }
       }
@@ -228,6 +242,7 @@ export class RealtimeSynth {
 
       // Apply per-layer envelope if defined, otherwise use layer gain
       if (layer.envelope) {
+        envelopes.push({ param: layerGain.gain, release: layer.envelope.release });
         applyADSREnvelope(
           layerGain.gain,
           layer.envelope,
@@ -315,9 +330,11 @@ export class RealtimeSynth {
     return {
       sources: allSources,
       gainNode,
+      outputNode,
       filterNode,
       filterBaseFreq,
       releaseTime: release,
+      envelopes,
       lfoSources: lfoSources.length > 0 ? lfoSources : undefined,
     };
   }
@@ -334,6 +351,9 @@ export class RealtimeSynth {
 
     // Apply release envelope using shared core
     applyReleaseEnvelope(active.gainNode.gain, releaseTime, now);
+    for (const envelope of active.envelopes) {
+      applyReleaseEnvelope(envelope.param, immediate ? 0.01 : envelope.release, now);
+    }
 
     // Apply filter release envelope if applicable
     if (active.filterNode && active.filterBaseFreq !== undefined && this.config.filter?.envelope) {
@@ -369,6 +389,7 @@ export class RealtimeSynth {
     setTimeout(
       () => {
         try {
+          active.outputNode.disconnect();
           active.gainNode.disconnect();
           active.filterNode?.disconnect();
         } catch {
@@ -389,12 +410,15 @@ export class RealtimeSynth {
 
   dispose(): void {
     this.allNotesOff();
+    this.effectsSources.forEach(source => source.stop());
+    this.effectsSources = [];
     if (this.ctx) {
-      this.ctx.close();
+      void this.ctx.close().catch(() => {});
       this.ctx = null;
     }
     this.masterGain = null;
     this.effectsInput = null;
+    this.effectsOutput = null;
   }
 
   getActiveNoteCount(): number {

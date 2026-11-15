@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createDefaultMetadata, updateMetadataArray, ensureMetadataLength } from './metadata';
+import { createDefaultMetadata, removeSliceMetadata, updateMetadataArray, ensureMetadataLength } from './metadata';
 
 describe('createDefaultMetadata', () => {
   it('creates metadata with correct defaults', () => {
@@ -41,4 +41,12 @@ describe('ensureMetadataLength', () => {
     
     expect(result.pitch).toHaveLength(24);
   });
+});
+
+it('keeps each surviving slice paired with its own settings', () => {
+  const metadata = { ...createDefaultMetadata(), volume: [100, 200, 300], pitch: [0, 12, 24] };
+  const result = removeSliceMetadata(metadata, 1);
+  expect(result.volume).toEqual([100, 300]);
+  expect(result.pitch).toEqual([0, 24]);
+  expect(metadata.volume).toEqual([100, 200, 300]);
 });

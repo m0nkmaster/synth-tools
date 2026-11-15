@@ -84,9 +84,13 @@
   },
   "metadata": {
     "name": "Vintage Organ",
-    "category": "keys",
+    "category": "other",
     "description": "Classic drawbar organ with vibrato and chorus",
-    "tags": ["organ", "vintage", "hammond", "drawbar"]
+    "tags": [
+      "organ",
+      "vintage",
+      "hammond",
+      "drawbar"
+    ]
   }
 }
-

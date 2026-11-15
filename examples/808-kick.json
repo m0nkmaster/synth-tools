@@ -59,9 +59,13 @@
   },
   "metadata": {
     "name": "808 Kick",
-    "category": "drums",
+    "category": "kick",
     "description": "Classic TR-808 kick drum with pitch envelope",
-    "tags": ["808", "kick", "drum", "bass-drum"]
+    "tags": [
+      "808",
+      "kick",
+      "drum",
+      "bass-drum"
+    ]
   }
 }
-

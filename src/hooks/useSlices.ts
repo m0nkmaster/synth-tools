@@ -1,15 +1,20 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useRef } from 'react';
 import { probeDuration } from '../audio/metadata';
+import { detectPitch } from '../audio/pitch';
 import { classifyAudio } from '../audio/classify';
 import { convertToWav } from '../audio/convert';
 import { formatNamePrefix } from '../utils/naming';
 import { MAX_SLICES, MAX_DURATION_SECONDS } from '../constants';
+import { AUDIO } from '../config';
 import type { Slice } from '../types';
 
 export function useSlices() {
   const [slices, setSlices] = useState<Slice[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+
+  const processingRef = useRef(false);
+  const generationRef = useRef(0);
 
   const [maxDuration] = useState(MAX_DURATION_SECONDS);
 
@@ -20,6 +25,8 @@ export function useSlices() {
 
   const addFiles = useCallback(
     async (files: FileList | File[]) => {
+      if (processingRef.current) return;
+      const generation = generationRef.current;
       setError(null);
       const incoming = Array.from(files);
       if (!incoming.length) return;
@@ -29,6 +36,11 @@ export function useSlices() {
         return;
       }
 
+      if (incoming.some(file => file.size > AUDIO.MAX_FILE_SIZE_MB * 1024 * 1024)) {
+        setError(`Files must be at most ${AUDIO.MAX_FILE_SIZE_MB} MB each.`);
+        return;
+      }
+      processingRef.current = true;
       setIsProcessing(true);
       const mapped: Slice[] = [];
       for (const file of incoming) {
@@ -39,11 +51,9 @@ export function useSlices() {
           const [duration, analysis, pitch] = await Promise.all([
             probeDuration(playableBlob),
             classifyAudio(playableBlob),
-            (async () => {
-              const { detectPitch } = await import('../audio/pitch');
-              return detectPitch(file);
-            })()
+            detectPitch(new File([playableBlob], isAiff ? `${file.name}.wav` : file.name))
           ]);
+          if (!Number.isFinite(duration) || duration <= 0) throw new Error('Unable to decode audio');
           const baseName = file.name.replace(/\.[^.]+$/, '');
           const ext = file.name.match(/\.[^.]+$/)?.[0] || '';
           const prefix = formatNamePrefix(analysis);
@@ -71,7 +81,8 @@ export function useSlices() {
           });
         }
       }
-      setSlices((prev) => [...prev, ...mapped]);
+      if (generation === generationRef.current) setSlices((prev) => [...prev, ...mapped]);
+      processingRef.current = false;
       setIsProcessing(false);
     },
     [slices.length]
@@ -87,6 +98,7 @@ export function useSlices() {
 
   const reorder = useCallback((fromIdx: number, toIdx: number) => {
     setSlices((prev) => {
+      if (fromIdx < 0 || toIdx < 0 || fromIdx >= prev.length || toIdx >= prev.length) return prev;
       const next = [...prev];
       const [item] = next.splice(fromIdx, 1);
       next.splice(toIdx, 0, item);
@@ -95,6 +107,7 @@ export function useSlices() {
   }, []);
 
   const reset = useCallback(() => {
+    generationRef.current++;
     setSlices([]);
     setError(null);
   }, []);

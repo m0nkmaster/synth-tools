@@ -1,60 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { parseAiff } from './aiff';
+import { buildDrumPack } from './pack';
+import { createDefaultMetadata } from '../utils/metadata';
+import type { Slice } from '../types';
 
-describe('pack building', () => {
-  it.skip('should parse valid AIFF structure', () => {
-    // Create minimal valid AIFF
-    const buffer = new ArrayBuffer(56);
-    const view = new DataView(buffer);
-    
-    // FORM chunk
-    view.setUint32(0, 0x464F524D); // 'FORM'
-    view.setUint32(4, 48); // size
-    view.setUint32(8, 0x41494646); // 'AIFF'
-    
-    // COMM chunk
-    view.setUint32(12, 0x434F4D4D); // 'COMM'
-    view.setUint32(16, 18); // size
-    view.setUint16(20, 1); // channels
-    view.setUint32(22, 1000); // numFrames
-    view.setUint16(26, 16); // bitDepth
-    // Sample rate (44100 as 80-bit float)
-    view.setUint16(28, 0x400E);
-    view.setUint32(30, 0xAC440000, false);
-    view.setUint32(34, 0, false);
-    view.setUint16(38, 0, false);
-    
-    // SSND chunk
-    view.setUint32(40, 0x53534E44); // 'SSND'
-    view.setUint32(44, 8); // size
-    view.setUint32(48, 0); // offset
-    view.setUint32(52, 0); // blockSize
-    
-    const uint8 = new Uint8Array(buffer);
-    const result = parseAiff(uint8);
-    
-    expect(result.numFrames).toBe(1000);
-    expect(result.sampleRate).toBeCloseTo(44100, -2);
-    expect(result.chunks).toHaveLength(2);
+describe('pack input validation', () => {
+  const options = { maxDuration: 11.8, metadata: createDefaultMetadata() };
+  const slice: Slice = { id: '1', name: 'test', file: new File([], 'test.wav'), duration: 1, status: 'ready' };
+  it('rejects empty and oversized kits before loading FFmpeg', async () => {
+    await expect(buildDrumPack([], options)).rejects.toThrow('1–24');
+    await expect(buildDrumPack(Array(25).fill(slice), options)).rejects.toThrow('1–24');
   });
-
-  it('should throw on invalid FORM header', () => {
-    const buffer = new ArrayBuffer(12);
-    const view = new DataView(buffer);
-    view.setUint32(0, 0x12345678); // Invalid
-    
-    const uint8 = new Uint8Array(buffer);
-    expect(() => parseAiff(uint8)).toThrow();
-  });
-
-  it('should throw on non-AIFF type', () => {
-    const buffer = new ArrayBuffer(12);
-    const view = new DataView(buffer);
-    view.setUint32(0, 0x464F524D); // 'FORM'
-    view.setUint32(4, 4);
-    view.setUint32(8, 0x12345678); // Not 'AIFF'
-    
-    const uint8 = new Uint8Array(buffer);
-    expect(() => parseAiff(uint8)).toThrow();
+  it('rejects failed slices and invalid duration limits', async () => {
+    await expect(buildDrumPack([{ ...slice, status: 'error' }], options)).rejects.toThrow('ready');
+    await expect(buildDrumPack([slice], { ...options, maxDuration: NaN })).rejects.toThrow('duration');
   });
 });

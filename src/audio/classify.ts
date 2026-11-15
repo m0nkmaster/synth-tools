@@ -1,3 +1,4 @@
+import { detectPitchSamples } from './pitch';
 import type { DrumClass, SampleAnalysis, SampleType } from '../types';
 import { clamp } from '../utils/array';
 import { freqToMidi, midiToNoteName } from '../utils/audio';
@@ -10,73 +11,14 @@ type Spectrum = {
 };
 
 export async function classifyAudio(blob: Blob): Promise<SampleAnalysis> {
-  const AudioCtx = AudioContext || (window as any).webkitAudioContext;
-  const ctx = new AudioCtx();
+  if (typeof AudioContext === 'undefined') return { type: 'unknown', confidence: 0 };
+  const ctx = new AudioContext();
 
   try {
     const buffer = await blob.arrayBuffer();
     const audioBuffer = await ctx.decodeAudioData(buffer.slice(0));
 
-    const mono = downmixToMono(audioBuffer);
-    const normalized = normalizeBuffer(mono);
-    const trimmed = trimSilence(normalized, AUDIO.SILENCE_THRESHOLD_DB);
-
-    if (!trimmed.length) {
-      return { type: 'unknown', confidence: 0 };
-    }
-
-    const sampleRate = audioBuffer.sampleRate;
-    const durationSeconds = trimmed.length / sampleRate;
-    const rms = computeRMS(trimmed);
-    const spectrum = computeSpectrum(trimmed, sampleRate);
-    const spectralCentroid = computeSpectralCentroid(spectrum, sampleRate);
-    const flatness = computeSpectralFlatness(spectrum);
-    const bandEnergy = {
-      low: computeBandEnergy(spectrum, sampleRate, 0, FREQUENCY_BANDS.LOW_MAX),
-      mid: computeBandEnergy(spectrum, sampleRate, FREQUENCY_BANDS.MID_MIN, FREQUENCY_BANDS.MID_MAX),
-      high: computeBandEnergy(spectrum, sampleRate, FREQUENCY_BANDS.HIGH_MIN, sampleRate / 2)
-    };
-    const harmonicConcentration = computeHarmonicConcentration(spectrum);
-
-    const { sampleType, confidenceBoost } = decideSampleType({
-      durationSeconds,
-      flatness,
-      harmonicConcentration
-    });
-
-    let drumClass: DrumClass | undefined;
-    let noteName: string | undefined;
-    let midiNote: number | undefined;
-    let confidence = Math.min(1, confidenceBoost + rms * CLASSIFICATION.CONFIDENCE_RMS_FACTOR);
-
-    if (sampleType === 'drum_hit') {
-      drumClass = classifyDrum({
-        centroid: spectralCentroid,
-        lowEnergy: bandEnergy.low,
-        midEnergy: bandEnergy.mid,
-        highEnergy: bandEnergy.high,
-        durationSeconds,
-        flatness
-      });
-      confidence = Math.min(1, confidence + flatness * CLASSIFICATION.CONFIDENCE_FLATNESS_FACTOR + bandDominanceScore(bandEnergy) * CLASSIFICATION.CONFIDENCE_BAND_FACTOR);
-    } else if (sampleType === 'melodic') {
-      const freq = detectPitch(trimmed, sampleRate);
-      if (freq) {
-        midiNote = Math.round(freqToMidi(freq));
-        noteName = midiToNoteName(midiNote);
-        confidence = Math.min(1, confidence + (1 - flatness) * CLASSIFICATION.CONFIDENCE_FLATNESS_FACTOR + harmonicConcentration * CLASSIFICATION.CONFIDENCE_HARMONIC_FACTOR);
-      } else {
-        confidence = Math.max(CLASSIFICATION.CONFIDENCE_MELODIC_MIN, confidence * CLASSIFICATION.CONFIDENCE_MELODIC_PENALTY);
-      }
-    }
-
-    return {
-      type: sampleType,
-      drumClass,
-      noteName,
-      midiNote,
-      confidence: clamp(confidence, 0, 1)
-    };
+    return classifySamples(downmixToMono(audioBuffer), audioBuffer.sampleRate);
   } catch (err) {
     console.warn('Unable to classify audio', err);
     return { type: 'unknown', confidence: 0 };
@@ -85,13 +27,74 @@ export async function classifyAudio(blob: Blob): Promise<SampleAnalysis> {
   }
 }
 
+export function classifySamples(mono: Float32Array, sampleRate: number): SampleAnalysis {
+  const normalized = normalizeBuffer(mono);
+  const trimmed = trimSilence(normalized, AUDIO.SILENCE_THRESHOLD_DB);
+
+  if (!trimmed.length) {
+    return { type: 'unknown', confidence: 0 };
+  }
+
+  const durationSeconds = trimmed.length / sampleRate;
+  const rms = computeRMS(trimmed);
+  const spectrum = computeSpectrum(trimmed, sampleRate);
+  const spectralCentroid = computeSpectralCentroid(spectrum, sampleRate);
+  const flatness = computeSpectralFlatness(spectrum);
+  const bandEnergy = {
+    low: computeBandEnergy(spectrum, sampleRate, 0, FREQUENCY_BANDS.LOW_MAX),
+    mid: computeBandEnergy(spectrum, sampleRate, FREQUENCY_BANDS.MID_MIN, FREQUENCY_BANDS.MID_MAX),
+    high: computeBandEnergy(spectrum, sampleRate, FREQUENCY_BANDS.HIGH_MIN, sampleRate / 2)
+  };
+  const harmonicConcentration = computeHarmonicConcentration(spectrum);
+
+  const { sampleType, confidenceBoost } = decideSampleType({
+    durationSeconds,
+    flatness,
+    harmonicConcentration
+  });
+
+  let drumClass: DrumClass | undefined;
+  let noteName: string | undefined;
+  let midiNote: number | undefined;
+  let confidence = Math.min(1, confidenceBoost + rms * CLASSIFICATION.CONFIDENCE_RMS_FACTOR);
+
+  if (sampleType === 'drum_hit') {
+    drumClass = classifyDrum({
+      centroid: spectralCentroid,
+      lowEnergy: bandEnergy.low,
+      midEnergy: bandEnergy.mid,
+      highEnergy: bandEnergy.high,
+      durationSeconds,
+      flatness
+    });
+    confidence = Math.min(1, confidence + flatness * CLASSIFICATION.CONFIDENCE_FLATNESS_FACTOR + bandDominanceScore(bandEnergy) * CLASSIFICATION.CONFIDENCE_BAND_FACTOR);
+  } else if (sampleType === 'melodic') {
+    const freq = detectPitchSamples(trimmed, sampleRate);
+    if (freq) {
+      midiNote = Math.round(freqToMidi(freq));
+      noteName = midiToNoteName(midiNote);
+      confidence = Math.min(1, confidence + (1 - flatness) * CLASSIFICATION.CONFIDENCE_FLATNESS_FACTOR + harmonicConcentration * CLASSIFICATION.CONFIDENCE_HARMONIC_FACTOR);
+    } else {
+      confidence = Math.max(CLASSIFICATION.CONFIDENCE_MELODIC_MIN, confidence * CLASSIFICATION.CONFIDENCE_MELODIC_PENALTY);
+    }
+  }
+
+  return {
+    type: sampleType,
+    drumClass,
+    noteName,
+    midiNote,
+    confidence: clamp(confidence, 0, 1)
+  };
+}
+
 function computeSpectrum(buffer: Float32Array, sampleRate: number): Spectrum {
   const fftSize = CLASSIFICATION.FFT_SIZE;
   const windowed = new Float32Array(fftSize);
   const length = Math.min(fftSize, buffer.length);
   
   for (let i = 0; i < length; i++) {
-    const hann = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (length - 1)));
+    const hann = 0.5 * (1 - Math.cos((2 * Math.PI * i) / Math.max(1, length - 1)));
     windowed[i] = buffer[i] * hann;
   }
 
@@ -219,31 +222,4 @@ function bandDominanceScore(bands: { low: number; mid: number; high: number }): 
   const max = Math.max(...values);
   const sum = bands.low + bands.mid + bands.high + 1e-6;
   return max / sum;
-}
-
-function detectPitch(buffer: Float32Array, sampleRate: number): number | null {
-  const start = Math.min(buffer.length, Math.floor(sampleRate * CLASSIFICATION.DRUM_HIT_MAX_DURATION));
-  const maxWindow = Math.min(buffer.length - start, Math.floor(sampleRate * 0.8));
-  const windowSize = Math.max(0, maxWindow);
-  if (windowSize < sampleRate * CLASSIFICATION.DRUM_HIT_MAX_DURATION) return null;
-
-  const window = buffer.slice(start, start + windowSize);
-  const minLag = Math.floor(sampleRate / DRUM_THRESHOLDS.KICK_CENTROID_MAX);
-  const maxLag = Math.floor(sampleRate / DRUM_THRESHOLDS.CYMBAL_DURATION_MIN);
-
-  let bestLag = 0;
-  let best = -Infinity;
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    let sum = 0;
-    for (let i = 0; i < window.length - lag; i++) {
-      sum += window[i] * window[i + lag];
-    }
-    if (sum > best) {
-      best = sum;
-      bestLag = lag;
-    }
-  }
-
-  if (bestLag === 0 || best <= 0) return null;
-  return sampleRate / bestLag;
 }

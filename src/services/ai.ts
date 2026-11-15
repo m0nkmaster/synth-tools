@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { SoundConfig } from '../types/soundConfig';
 import { generateSchemaPrompt, generateBatchSchemaPrompt, generateParameterGuide, coerceSoundConfig } from '../types/soundConfig';
 import { AI } from '../config';
@@ -76,7 +77,7 @@ Return raw JSON only matching the schema above. No markdown formatting.`;
 function extractJSON(text: string): Record<string, unknown> {
   // Try direct parse first
   try {
-    return JSON.parse(text);
+    return z.record(z.string(), z.unknown()).parse(JSON.parse(text));
   } catch {
     // Find JSON object with proper brace balancing
     const start = text.indexOf('{');
@@ -111,7 +112,7 @@ function extractJSON(text: string): Record<string, unknown> {
       else if (char === '}') {
         depth--;
         if (depth === 0) {
-          return JSON.parse(text.slice(start, i + 1));
+          return z.record(z.string(), z.unknown()).parse(JSON.parse(text.slice(start, i + 1)));
         }
       }
     }
@@ -127,6 +128,7 @@ function parseStringifiedObjects(obj: Record<string, unknown>): void {
     if (typeof value === 'string' && value.startsWith('{') && value.endsWith('}')) {
       try {
         obj[key] = JSON.parse(value);
+        parseStringifiedObjects(obj[key] as Record<string, unknown>);
       } catch {
         // Keep as string if parse fails
       }
@@ -150,18 +152,7 @@ function processAIResponse(data: Record<string, unknown>): SoundConfig {
   // Auto-correct common AI mistakes before validation
   normalizeAIResponse(data);
   
-  // Log the raw response for debugging
-  console.log('[AI Response Debug] Raw data:', JSON.stringify(data, null, 2));
-  
-  // Use Zod schema for validation and coercion
-  // Schema handles defaults (oscillator.frequency) and clamping (envelope times)
-  try {
-    return coerceSoundConfig(data);
-  } catch (error) {
-    console.error('[AI Response Error] Validation failed:', error);
-    console.error('[AI Response Error] Input data:', JSON.stringify(data, null, 2));
-    throw error;
-  }
+  return coerceSoundConfig(data);
 }
 
 // Auto-correct common AI mistakes before validation
@@ -222,6 +213,7 @@ async function callAIProxy(
 ): Promise<string> {
   const response = await fetch(`${API_BASE}/ai/generate`, {
     method: 'POST',
+    signal: AbortSignal.timeout(120_000),
     headers: {
       'Content-Type': 'application/json',
     },
@@ -246,89 +238,27 @@ async function callAIProxy(
   return data.text;
 }
 
-async function generateWithOpenAI(description: string): Promise<SoundConfig> {
-  const prompt = `${description}\n\nReturn JSON.`;
-  const text = await callAIProxy('openai', prompt, SYSTEM_PROMPT);
-  const parsed = extractJSON(text);
-  return processAIResponse(parsed);
+export async function generateSoundConfig(description: string, provider: AIProvider): Promise<SoundConfig> {
+  const text = await callAIProxy(provider, `${description}\n\nReturn JSON.`, SYSTEM_PROMPT);
+  return processAIResponse(extractJSON(text));
 }
 
-async function generateWithGemini(description: string): Promise<SoundConfig> {
-  const text = await callAIProxy('gemini', description, SYSTEM_PROMPT);
-  const parsed = extractJSON(text.trim());
-  return processAIResponse(parsed);
-}
+const soundIdeaSchema = z.object({
+  name: z.string().trim().min(1),
+  description: z.string().trim().min(1),
+  category: z.enum(['kick', 'snare', 'hihat', 'tom', 'perc', 'fx']),
+});
+export type SoundIdea = z.infer<typeof soundIdeaSchema>;
 
-async function generateWithAnthropic(description: string): Promise<SoundConfig> {
-  const prompt = `${description}\n\nReturn JSON.`;
-  const text = await callAIProxy('anthropic', prompt, SYSTEM_PROMPT);
-  const parsed = extractJSON(text.trim());
-  return processAIResponse(parsed);
-}
-
-export async function generateSoundConfig(
-  description: string,
-  provider: AIProvider
-): Promise<SoundConfig> {
-  if (provider === 'openai') {
-    return await generateWithOpenAI(description);
-  } else if (provider === 'anthropic') {
-    return await generateWithAnthropic(description);
-  } else {
-    return await generateWithGemini(description);
-  }
-}
-
-// Batch generation types
-export interface SoundIdea {
-  name: string;
-  description: string;
-  category: string;
-}
-
-async function batchGenerateWithOpenAI(ideas: SoundIdea[]): Promise<SoundConfig[]> {
-  const soundsList = ideas.map((idea, i) => 
+async function batchGenerate(ideas: SoundIdea[], provider: AIProvider): Promise<SoundConfig[]> {
+  const soundsList = ideas.map((idea, i) =>
     `${i + 1}. ${idea.category}: "${idea.name}" - ${idea.description}`
   ).join('\n');
-
   const prompt = `Generate synthesis configs for these ${ideas.length} drum sounds:\n\n${soundsList}\n\nReturn JSON: { "configs": [...] }`;
-  const text = await callAIProxy('openai', prompt, BATCH_SYSTEM_PROMPT);
-  
-  const parsed = extractJSON(text);
-  const configs = (parsed.configs || []) as Record<string, unknown>[];
-  return configs
-    .filter((c): c is Record<string, unknown> => c !== null && typeof c === 'object')
-    .map(c => processAIResponse(c));
-}
-
-async function batchGenerateWithGemini(ideas: SoundIdea[]): Promise<SoundConfig[]> {
-  const soundsList = ideas.map((idea, i) => 
-    `${i + 1}. ${idea.category}: "${idea.name}" - ${idea.description}`
-  ).join('\n');
-
-  const prompt = `Generate synthesis configs for these ${ideas.length} drum sounds:\n\n${soundsList}`;
-  const text = await callAIProxy('gemini', prompt, BATCH_SYSTEM_PROMPT);
-
-  const parsed = extractJSON(text.trim());
-  const configs = (parsed.configs || []) as Record<string, unknown>[];
-  return configs
-    .filter((c): c is Record<string, unknown> => c !== null && typeof c === 'object')
-    .map(c => processAIResponse(c));
-}
-
-async function batchGenerateWithAnthropic(ideas: SoundIdea[]): Promise<SoundConfig[]> {
-  const soundsList = ideas.map((idea, i) => 
-    `${i + 1}. ${idea.category}: "${idea.name}" - ${idea.description}`
-  ).join('\n');
-
-  const prompt = `Generate synthesis configs for these ${ideas.length} drum sounds:\n\n${soundsList}\n\nReturn JSON: { "configs": [...] }`;
-  const text = await callAIProxy('anthropic', prompt, BATCH_SYSTEM_PROMPT);
-
-  const parsed = extractJSON(text.trim());
-  const configs = (parsed.configs || []) as Record<string, unknown>[];
-  return configs
-    .filter((c): c is Record<string, unknown> => c !== null && typeof c === 'object')
-    .map(c => processAIResponse(c));
+  const parsed = extractJSON(await callAIProxy(provider, prompt, BATCH_SYSTEM_PROMPT));
+  // Never drop invalid entries: that would assign the following sounds to the wrong slots.
+  const configs = z.array(z.record(z.string(), z.unknown())).length(ideas.length).parse(parsed.configs);
+  return configs.map(processAIResponse);
 }
 
 // Category-specific max durations - reasonable limits while keeping sounds punchy
@@ -404,14 +334,8 @@ export async function generateBatchSoundConfigs(
   ideas: SoundIdea[],
   provider: AIProvider
 ): Promise<SoundConfig[]> {
-  let configs: SoundConfig[];
-  if (provider === 'openai') {
-    configs = await batchGenerateWithOpenAI(ideas);
-  } else if (provider === 'anthropic') {
-    configs = await batchGenerateWithAnthropic(ideas);
-  } else {
-    configs = await batchGenerateWithGemini(ideas);
-  }
+  z.array(soundIdeaSchema).min(1).max(24).parse(ideas);
+  const configs = await batchGenerate(ideas, provider);
 
   // Apply percussion-specific tweaks
   return configs.map((config, i) => {
@@ -441,6 +365,7 @@ export interface ChunkedGenerationResult {
 
 function chunkArray<T>(array: T[], size: number): T[][] {
   const chunks: T[][] = [];
+  if (!Number.isInteger(size) || size < 1) throw new Error('Invalid AI batch chunk size');
   for (let i = 0; i < array.length; i += size) {
     chunks.push(array.slice(i, i + size));
   }
@@ -460,10 +385,13 @@ export async function generateBatchSoundConfigsChunked(
   // Fire all chunk requests in parallel
   const results = await Promise.allSettled(
     chunks.map(async (chunk, chunkIndex) => {
-      const configs = await generateBatchSoundConfigs(chunk, provider);
-      completedCount++;
-      onChunkComplete?.(completedCount, totalChunks);
-      return { chunkIndex, configs };
+      try {
+        const configs = await generateBatchSoundConfigs(chunk, provider);
+        return { chunkIndex, configs };
+      } finally {
+        completedCount++;
+        onChunkComplete?.(completedCount, totalChunks);
+      }
     })
   );
 
@@ -534,13 +462,10 @@ export async function planDrumKit(
   const text = await callAIProxy(
     provider, 
     prompt, 
-    KIT_PLANNER_PROMPT,
+    `${KIT_PLANNER_PROMPT}\nReturn JSON matching: ${JSON.stringify(KIT_PLAN_JSON_SCHEMA)}`,
     provider === 'gemini' ? KIT_PLAN_JSON_SCHEMA : undefined
   );
 
   const parsed = extractJSON(text.trim());
-  return { 
-    kitName: parsed.kitName as string, 
-    sounds: (parsed.sounds as SoundIdea[]).slice(0, 24) 
-  };
+  return z.object({ kitName: z.string().trim().min(1), sounds: z.array(soundIdeaSchema).length(24) }).parse(parsed);
 }

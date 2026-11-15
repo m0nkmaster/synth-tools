@@ -60,9 +60,12 @@
   },
   "metadata": {
     "name": "909 Snare",
-    "category": "drums",
+    "category": "snare",
     "description": "Punchy TR-909 snare with bright snap",
-    "tags": ["909", "snare", "drum"]
+    "tags": [
+      "909",
+      "snare",
+      "drum"
+    ]
   }
 }
-

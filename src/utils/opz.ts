@@ -1,13 +1,13 @@
 import { OP1_SCALE, MAX_POSITION, MAX_SLICES } from '../constants';
 
-/** Encodes frame positions for OP-Z metadata (scaled × 4096) */
+/** Encodes frame positions for OP-Z metadata (scaled × 4058) */
 export const encodePositions = (frames: number[]): number[] =>
   frames.map((frame) => {
     const scaled = Math.max(0, frame * OP1_SCALE);
     return Math.min(MAX_POSITION, Math.round(scaled));
   });
 
-/** Decodes frame positions from OP-Z metadata (scaled ÷ 4096) */
+/** Decodes frame positions from OP-Z metadata (scaled ÷ 4058) */
 export const decodePositions = (encoded: number[]): number[] =>
   encoded.map((val) => Math.round(val / OP1_SCALE));
 

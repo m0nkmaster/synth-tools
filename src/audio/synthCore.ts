@@ -64,6 +64,7 @@ export function createLayerSources(
   // Fallback: simple oscillator
   const osc = ctx.createOscillator();
   osc.frequency.value = frequency;
+  osc.start(startTime);
   sources.push(osc);
   return { sources, output: osc };
 }
@@ -191,25 +192,20 @@ export function createFMLayer(
   modulationOutput.gain.value = safeModIndex * operatorFreq;
   carrier.connect(modulationOutput);
   
-  // Apply per-operator envelope to modulation depth (critical for FM timbres)
-  if (config.envelope && duration !== undefined) {
+  if (config.envelope) {
     const env = config.envelope;
-    const SILENCE = 0.0001;
-    const safeAttack = Math.max(0.001, env.attack);
-    const safeDecay = Math.max(0.001, env.decay);
-    const safeRelease = Math.max(0.001, env.release);
-    // Ensure peakGain is never 0 (exponentialRamp can't target 0)
-    const peakGain = Math.max(SILENCE, safeModIndex * operatorFreq);
-    const sustainGain = Math.max(SILENCE, env.sustain * peakGain);
-    const releaseStart = Math.max(safeAttack + safeDecay + 0.01, duration - safeRelease);
-    
-    modulationOutput.gain.setValueAtTime(SILENCE, startTime);
-    modulationOutput.gain.exponentialRampToValueAtTime(peakGain, startTime + safeAttack);
-    modulationOutput.gain.exponentialRampToValueAtTime(sustainGain, startTime + safeAttack + safeDecay);
-    modulationOutput.gain.setValueAtTime(sustainGain, startTime + releaseStart);
-    modulationOutput.gain.exponentialRampToValueAtTime(SILENCE, startTime + duration);
+    const scale = duration === undefined ? 1 : Math.min(1, duration * 0.95 / Math.max(0.003, env.attack + env.decay + env.release));
+    const attack = Math.max(0.001, env.attack * scale);
+    const decay = Math.max(0.001, env.decay * scale);
+    const sustain = applyADSREnvelope(modulationOutput.gain, { ...env, attack, decay }, safeModIndex * operatorFreq, startTime);
+    if (duration !== undefined && safeModIndex > 0) {
+      const releaseStart = Math.max(attack + decay, duration - Math.max(0.001, env.release * scale));
+      modulationOutput.gain.setValueAtTime(sustain, startTime + releaseStart);
+      modulationOutput.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+      modulationOutput.gain.setValueAtTime(0, startTime + duration);
+    }
   }
-  
+
   // Self-modulation (feedback) via a tiny delay
   // Feedback creates metallic/harsh tones (0.3 = metallic, 0.7+ = harsh/noisy)
   if (safeFeedback > 0) {
@@ -825,7 +821,8 @@ export function createEQ(
 export function createEffectsChain(
   ctx: AnyAudioContext,
   effects: SoundConfig['effects']
-): { input: AudioNode; output: AudioNode } {
+): { input: AudioNode; output: AudioNode; sources: AudioScheduledSourceNode[] } {
+  const sources: AudioScheduledSourceNode[] = [];
   const input = ctx.createGain();
   let current: AudioNode = input;
   
@@ -851,6 +848,7 @@ export function createEffectsChain(
   // Chorus after compression
   if (effects.chorus) {
     const chorus = createChorus(ctx, effects.chorus);
+    sources.push(...chorus.sources);
     current.connect(chorus.input);
     current = chorus.output;
   }
@@ -867,7 +865,7 @@ export function createEffectsChain(
     current = rev.output;
   }
   
-  return { input, output: current };
+  return { input, output: current, sources };
 }
 
 /**
@@ -884,6 +882,10 @@ export function applyADSREnvelope(
   const safeAttack = Math.max(0.001, envelope.attack);
   const safeDecay = Math.max(0.001, envelope.decay);
   // exponentialRampToValueAtTime can't target 0, so ensure peakValue is at least SILENCE
+  if (peakValue <= 0) {
+    param.setValueAtTime(0, startTime);
+    return 0;
+  }
   const safePeak = Math.max(SILENCE, peakValue);
   const sustainLevel = Math.max(SILENCE, envelope.sustain * safePeak);
   
@@ -906,8 +908,13 @@ export function applyReleaseEnvelope(
   const safeRelease = Math.max(0.001, releaseTime);
   
   param.cancelScheduledValues(now);
+  if (param.value <= 0) {
+    param.setValueAtTime(0, now);
+    return;
+  }
   param.setValueAtTime(param.value, now);
   param.exponentialRampToValueAtTime(SILENCE, now + safeRelease);
+  param.setValueAtTime(0, now + safeRelease);
 }
 
 /**
@@ -950,6 +957,10 @@ export function applyFilterReleaseEnvelope(
   const targetFreq = Math.max(BOUNDS.filter.frequency.min, baseFreq);
   
   param.cancelScheduledValues(now);
+  if (param.value <= 0) {
+    param.setValueAtTime(0, now);
+    return;
+  }
   param.setValueAtTime(param.value, now);
   param.exponentialRampToValueAtTime(targetFreq, now + safeRelease);
 }

@@ -14,7 +14,7 @@ export const createDefaultMetadata = (): DrumMetadata => ({
 });
 
 /** Updates metadata array at index */
-export const updateMetadataArray = <K extends keyof DrumMetadata>(
+export const updateMetadataArray = <K extends 'volume' | 'pitch' | 'reverse' | 'playmode'>(
   metadata: DrumMetadata,
   key: K,
   index: number,
@@ -40,3 +40,14 @@ export const ensureMetadataLength = (
     volume: padArray(metadata.volume, targetLength, OPZ_DEFAULTS.VOLUME)
   };
 };
+
+/** Remove the matching settings when a slice is deleted. */
+export function removeSliceMetadata(metadata: DrumMetadata, index: number): DrumMetadata {
+  return {
+    ...metadata,
+    pitch: metadata.pitch.filter((_, i) => i !== index),
+    volume: metadata.volume.filter((_, i) => i !== index),
+    reverse: metadata.reverse.filter((_, i) => i !== index),
+    playmode: metadata.playmode.filter((_, i) => i !== index),
+  };
+}

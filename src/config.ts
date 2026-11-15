@@ -97,8 +97,8 @@ export const SYNTHESIS = {
 
 // AI Generation
 export const AI = {
-  /** Sounds per API call. Set to 1 for maximum parallelism, 24 for single batch. Default 6. */
-  BATCH_CHUNK_SIZE: parseInt(import.meta.env.VITE_AI_BATCH_CHUNK_SIZE || '4', 10),
+  /** Sounds per API call. Set to 1 for maximum parallelism, 24 for single batch. Default 4. */
+  BATCH_CHUNK_SIZE: Number(import.meta.env.VITE_AI_BATCH_CHUNK_SIZE || '4'),
 } as const;
 
 // Pink Noise Filter Coefficients

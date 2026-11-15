@@ -6,7 +6,7 @@ Each slice in a drum pack can have one of four playmodes that control how the sa
 
 | Value | Name | Icon | Description |
 |-------|------|------|-------------|
-| 4096 | Standard | → | Default playmode. Sample plays once when triggered |
+| 4096 | Standard | → | Sample plays once when triggered |
 | 12288 | Play Out | →I | Sample plays to completion regardless of note length |
 | 20480 | Gated | →G | Sample plays only while key is held |
 | 28672 | Loop | ↻ | Sample loops continuously while key is held |
@@ -30,7 +30,7 @@ The `playmode` array in drum pack metadata contains 24 values (one per slice):
 
 ## Default Value
 
-For AIFC format (OP-Z compatible), the default playmode is **4096 (Standard)**.
+For AIFC format (OP-Z compatible), the default playmode is **12288 (Play Out)**.
 
 ## Technical Notes
 
