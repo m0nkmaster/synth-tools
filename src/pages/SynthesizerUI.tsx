@@ -9,6 +9,7 @@ import { Collapse, Container, Paper, Stack, useMediaQuery } from '@mui/material'
 import { ValidationDisplay } from '../components/ValidationDisplay';
 import { useDefaultPreset } from '../hooks/useDefaultPreset';
 import { synthesizeSound } from '../audio/synthesizer';
+import { importDelugePatchXml } from '../audio/delugeAdapter';
 import { removeSynthesisLayer, parseSoundConfig, BOUNDS, waveformEnum, globalFilterTypeEnum, filterTypeEnum, noiseTypeEnum, saturationTypeEnum, lfoWaveformEnum, lfoTargetEnum, distortionTypeEnum } from '../types/soundConfig';
 import { validateSoundConfigJSON, type ValidationResult } from '../utils/validation';
 import { generateSoundConfig, type AIProvider } from '../services/ai';
@@ -1017,6 +1018,7 @@ export function SynthesizerUI() {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<ValidationResult>({ valid: true, errors: [] });
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [showJSONEditor, setShowJSONEditor] = useState(false);
   const [showMetadata, setShowMetadata] = useState(false);
   const [showSynthEngine, setShowSynthEngine] = useState(false);
@@ -1027,6 +1029,7 @@ export function SynthesizerUI() {
   const [audioBuffer, setAudioBuffer] = useState<AudioBuffer | null>(null);
   const isUpdatingFromUI = useRef(false);
   const isUpdatingFromJSON = useRef(false);
+  const delugeInputRef = useRef<HTMLInputElement>(null);
   
   // Preset state
   const [presets, setPresets] = useState<Array<{ name: string; path: string; category?: string; description?: string }>>([]);
@@ -1269,6 +1272,7 @@ export function SynthesizerUI() {
   // JSON change handler
   const handleJSONChange = useCallback((newJsonValue: string) => {
     setJsonValue(newJsonValue);
+    setImportWarnings([]);
     const result = validateSoundConfigJSON(newJsonValue);
     setValidationResult(result);
 
@@ -1320,6 +1324,7 @@ export function SynthesizerUI() {
     
     setGenerating(true);
     setError(null);
+    setImportWarnings([]);
     
     try {
       const generatedConfig = await generateSoundConfig(prompt, provider);
@@ -1328,6 +1333,28 @@ export function SynthesizerUI() {
       setError(err instanceof Error ? err.message : 'AI generation failed');
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleDelugeImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const xml = await file.text();
+      const result = importDelugePatchXml(xml, file.name);
+      setConfig(result.config);
+      setJsonValue(JSON.stringify(result.config, null, 2));
+      setValidationResult({ valid: true, data: result.config, errors: [] });
+      setImportWarnings(result.warnings);
+      setSelectedPreset('Custom');
+      setSelectedLayer(0);
+      setShowJSONEditor(true);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Deluge import failed');
+    } finally {
+      event.target.value = '';
     }
   };
 
@@ -1353,6 +1380,7 @@ export function SynthesizerUI() {
       isUpdatingFromJSON.current = true;
       setConfig(presetConfig);
       setJsonValue(JSON.stringify(presetConfig, null, 2));
+      setImportWarnings([]);
       setTimeout(() => { isUpdatingFromJSON.current = false; }, 100);
       
       setError(null);
@@ -1466,6 +1494,7 @@ export function SynthesizerUI() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: isMobile ? 'space-between' : 'flex-end', flexWrap: 'wrap' }}>
+              <input ref={delugeInputRef} type="file" accept=".xml,.XML" onChange={handleDelugeImport} style={{ display: 'none' }} />
               <button
                 aria-label="Toggle JSON editor"
                 onClick={() => setShowJSONEditor(!showJSONEditor)}
@@ -1527,6 +1556,20 @@ export function SynthesizerUI() {
                   </option>
                 ))}
               </select>
+              <button
+                onClick={() => delugeInputRef.current?.click()}
+                style={{
+                  padding: isMobile ? '10px 12px' : '6px 10px',
+                  background: TE.panel,
+                  border: `1px solid ${TE.cyan}`,
+                  borderRadius: 3,
+                  color: TE.cyan,
+                  fontSize: isMobile ? 11 : 9,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  minHeight: isMobile ? 44 : undefined,
+                }}
+              >XML</button>
               <button
                 onClick={handlePlay}
                 disabled={playing && !sequencer.isRunning}
@@ -2008,7 +2051,15 @@ export function SynthesizerUI() {
             <div style={{ padding: isMobile ? 12 : 16, borderTop: `1px solid ${TE.border}` }}>
               <div style={{ fontSize: 8, color: TE.grey, fontWeight: 700, letterSpacing: 1, marginBottom: 8 }}>JSON CONFIGURATION</div>
               <ValidationDisplay result={validationResult} />
-              <div style={{ marginTop: validationResult.errors.length > 0 ? 8 : 0 }}>
+              {importWarnings.length > 0 && (
+                <div style={{ marginTop: 8, padding: 8, border: `1px solid ${TE.yellow}60`, borderRadius: 4, background: `${TE.yellow}12` }}>
+                  <div style={{ fontSize: 8, color: TE.yellow, fontWeight: 800, letterSpacing: 1, marginBottom: 4 }}>DELUGE IMPORT WARNINGS</div>
+                  {importWarnings.map((warning, index) => (
+                    <div key={index} style={{ fontSize: 10, color: TE.dark, lineHeight: 1.5 }}>{warning}</div>
+                  ))}
+                </div>
+              )}
+              <div style={{ marginTop: validationResult.errors.length > 0 || importWarnings.length > 0 ? 8 : 0 }}>
                 <Suspense fallback={<div>Loading editor…</div>}>
                   <JSONEditor value={jsonValue} onChange={handleJSONChange} height="300px" />
                 </Suspense>
