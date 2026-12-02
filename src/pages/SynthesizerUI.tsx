@@ -1103,6 +1103,7 @@ export function SynthesizerUI() {
     if (selectedStep === null || !showSequencer) return;
 
     const keyToSemitone: Record<string, number> = {
+      // First octave
       'a': 0,  // C
       'w': 1,  // C#
       's': 2,  // D
@@ -1115,7 +1116,11 @@ export function SynthesizerUI() {
       'h': 9,  // A
       'u': 10, // A#
       'j': 11, // B
-      'k': 12, // C (next octave)
+      // Second octave
+      'k': 12, // C
+      'o': 13, // C#
+      'l': 14, // D
+      'p': 15, // D#
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1128,8 +1133,7 @@ export function SynthesizerUI() {
       if (key in keyToSemitone) {
         e.preventDefault();
         const semitone = keyToSemitone[key];
-        const octaveOffset = semitone === 12 ? 1 : 0;
-        const midiNote = (seqOctave + octaveOffset) * 12 + 12 + (semitone % 12); // MIDI: C4 = 60
+        const midiNote = seqOctave * 12 + 12 + semitone; // MIDI: C4 = 60
         sequencer.setStep(selectedStep, midiNote);
         // Preview the note
         realtimeSynthRef.current?.noteOn(midiNote, 100);
@@ -1913,133 +1917,244 @@ export function SynthesizerUI() {
                 })}
               </div>
               
-              {/* Piano Roll - appears when step is selected */}
+              {/* Keyboard Input Panel - appears when step is selected */}
               <Collapse in={selectedStep !== null}>
                 <div style={{
                   marginTop: isMobile ? 16 : 12,
-                  padding: isMobile ? 12 : 10,
-                  background: '#0a0a0a',
-                  borderRadius: 4,
+                  padding: isMobile ? 20 : 16,
+                  background: 'linear-gradient(180deg, #111 0%, #0a0a0a 100%)',
+                  borderRadius: 6,
                   border: '1px solid #333',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: isMobile ? 20 : 24,
                 }}>
+                  {/* Octave selector - left side */}
                   <div style={{ 
                     display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'space-between',
-                    marginBottom: 10,
+                    flexDirection: 'column', 
+                    alignItems: 'center',
+                    gap: 4,
                   }}>
-                    <span style={{ fontSize: isMobile ? 10 : 8, color: '#666', fontWeight: 600 }}>
-                      STEP {selectedStep !== null ? selectedStep + 1 : ''} — SELECT NOTE
-                    </span>
+                    <button
+                      onClick={() => setSeqOctave(o => Math.min(7, o + 1))}
+                      style={{
+                        width: isMobile ? 36 : 32,
+                        height: isMobile ? 28 : 24,
+                        padding: 0,
+                        background: 'linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 100%)',
+                        border: '1px solid #444',
+                        borderRadius: 4,
+                        color: '#888',
+                        fontSize: isMobile ? 16 : 14,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >▲</button>
+                    <div style={{
+                      width: isMobile ? 44 : 40,
+                      height: isMobile ? 44 : 40,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: '#000',
+                      border: '2px solid #ff3300',
+                      borderRadius: 6,
+                    }}>
+                      <span style={{ 
+                        fontSize: isMobile ? 22 : 20, 
+                        color: '#ff3300', 
+                        fontWeight: 700,
+                        fontFamily: 'monospace',
+                      }}>
+                        {seqOctave}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => setSeqOctave(o => Math.max(1, o - 1))}
+                      style={{
+                        width: isMobile ? 36 : 32,
+                        height: isMobile ? 28 : 24,
+                        padding: 0,
+                        background: 'linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 100%)',
+                        border: '1px solid #444',
+                        borderRadius: 4,
+                        color: '#888',
+                        fontSize: isMobile ? 16 : 14,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >▼</button>
+                    <span style={{ fontSize: 8, color: '#555', marginTop: 2 }}>OCTAVE</span>
+                  </div>
+
+                  {/* Piano keyboard - center (2 octaves) */}
+                  <div style={{ 
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    alignItems: 'center',
+                    gap: 0,
+                    position: 'relative',
+                  }}>
+                    {/* Black keys - positioned above white keys */}
+                    <div style={{ 
+                      display: 'flex', 
+                      gap: isMobile ? 4 : 3,
+                      marginBottom: -12,
+                      marginLeft: isMobile ? 18 : 14,
+                      zIndex: 1,
+                    }}>
+                      {[
+                        // First octave
+                        { key: 'W', semitone: 1, show: true },
+                        { key: 'E', semitone: 3, show: true },
+                        { key: '', semitone: -1, show: false },
+                        { key: 'T', semitone: 6, show: true },
+                        { key: 'Y', semitone: 8, show: true },
+                        { key: 'U', semitone: 10, show: true },
+                        { key: '', semitone: -1, show: false }, // gap between octaves
+                        // Second octave
+                        { key: '', semitone: 13, show: true },
+                        { key: '', semitone: 15, show: true },
+                        { key: '', semitone: -1, show: false },
+                        { key: '', semitone: 18, show: true },
+                        { key: '', semitone: 20, show: true },
+                        { key: '', semitone: 22, show: true },
+                      ].map((item, i) => (
+                        <button
+                          key={i}
+                          onClick={() => {
+                            if (selectedStep !== null && item.show && item.semitone >= 0) {
+                              const midiNote = seqOctave * 12 + 12 + item.semitone;
+                              sequencer.setStep(selectedStep, midiNote);
+                              realtimeSynthRef.current?.noteOn(midiNote, 100);
+                              setTimeout(() => realtimeSynthRef.current?.noteOff(midiNote), 150);
+                              setSelectedStep(selectedStep < 15 ? selectedStep + 1 : null);
+                            }
+                          }}
+                          style={{
+                            width: isMobile ? 26 : 22,
+                            height: isMobile ? 36 : 32,
+                            display: item.show ? 'flex' : 'none',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'flex-end',
+                            paddingBottom: 3,
+                            background: 'linear-gradient(180deg, #222 0%, #0a0a0a 100%)',
+                            border: '1px solid #444',
+                            borderRadius: '0 0 3px 3px',
+                            boxShadow: '0 2px 4px rgba(0,0,0,0.5)',
+                            cursor: 'pointer',
+                            visibility: item.show ? 'visible' : 'hidden',
+                          }}
+                        >
+                          <span style={{ fontSize: isMobile ? 9 : 8, color: '#666', fontWeight: 700 }}>{item.key}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {/* White keys */}
+                    <div style={{ display: 'flex', gap: isMobile ? 2 : 1 }}>
+                      {[
+                        // First octave
+                        { key: 'A', semitone: 0 },
+                        { key: 'S', semitone: 2 },
+                        { key: 'D', semitone: 4 },
+                        { key: 'F', semitone: 5 },
+                        { key: 'G', semitone: 7 },
+                        { key: 'H', semitone: 9 },
+                        { key: 'J', semitone: 11 },
+                        // Second octave
+                        { key: 'K', semitone: 12 },
+                        { key: 'L', semitone: 14 },
+                        { key: '', semitone: 16 },
+                        { key: '', semitone: 17 },
+                        { key: '', semitone: 19 },
+                        { key: '', semitone: 21 },
+                        { key: '', semitone: 23 },
+                        { key: '', semitone: 24 },
+                      ].map((item, i) => (
+                        <button
+                          key={i}
+                          onClick={() => {
+                            if (selectedStep !== null) {
+                              const midiNote = seqOctave * 12 + 12 + item.semitone;
+                              sequencer.setStep(selectedStep, midiNote);
+                              realtimeSynthRef.current?.noteOn(midiNote, 100);
+                              setTimeout(() => realtimeSynthRef.current?.noteOff(midiNote), 150);
+                              setSelectedStep(selectedStep < 15 ? selectedStep + 1 : null);
+                            }
+                          }}
+                          style={{
+                            width: isMobile ? 30 : 26,
+                            height: isMobile ? 50 : 44,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'flex-end',
+                            paddingBottom: 4,
+                            background: 'linear-gradient(180deg, #fff 0%, #e8e8e8 100%)',
+                            border: '1px solid #aaa',
+                            borderRadius: '0 0 3px 3px',
+                            boxShadow: 'inset 0 -4px 8px rgba(0,0,0,0.1)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span style={{ fontSize: isMobile ? 11 : 9, color: '#333', fontWeight: 700 }}>{item.key}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Step info & rest - right side */}
+                  <div style={{ 
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    alignItems: 'center',
+                    gap: 8,
+                  }}>
+                    <div style={{
+                      padding: '6px 12px',
+                      background: '#000',
+                      border: '1px solid #333',
+                      borderRadius: 4,
+                      textAlign: 'center',
+                    }}>
+                      <span style={{ fontSize: 8, color: '#555', display: 'block' }}>STEP</span>
+                      <span style={{ 
+                        fontSize: isMobile ? 20 : 18, 
+                        color: '#ff9966', 
+                        fontWeight: 700,
+                        fontFamily: 'monospace',
+                      }}>
+                        {selectedStep !== null ? selectedStep + 1 : ''}
+                      </span>
+                    </div>
                     <button
                       onClick={() => {
                         if (selectedStep !== null) {
                           sequencer.setStep(selectedStep, null);
-                          // Brief delay to show selection, then auto-advance
-                          const nextStep = selectedStep + 1;
-                          setTimeout(() => {
-                            setSelectedStep(nextStep < 16 ? nextStep : null);
-                          }, 150);
+                          setSelectedStep(selectedStep < 15 ? selectedStep + 1 : null);
                         }
                       }}
                       style={{
-                        padding: '3px 8px',
-                        background: 'transparent',
+                        padding: '8px 16px',
+                        background: 'linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 100%)',
                         border: '1px solid #444',
-                        borderRadius: 2,
-                        color: '#666',
-                        fontSize: isMobile ? 8 : 6,
-                        fontWeight: 600,
+                        borderRadius: 4,
+                        color: '#888',
+                        fontSize: isMobile ? 11 : 10,
+                        fontWeight: 700,
                         cursor: 'pointer',
+                        letterSpacing: 1,
                       }}
                     >
                       REST
                     </button>
-                  </div>
-                  
-                  {/* Piano Keys - grouped by octave */}
-                  <div style={{ 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    gap: 4,
-                    maxHeight: isMobile ? 200 : 160,
-                    overflowY: 'auto',
-                  }}>
-                    {[7, 6, 5, 4, 3, 2, 1, 0].map(octave => {
-                      const octaveNotes = MIDI_NOTES.filter(n => {
-                        const noteOctave = Math.floor(n.value / 12) - 1;
-                        return noteOctave === octave;
-                      });
-                      if (octaveNotes.length === 0) return null;
-                      
-                      return (
-                        <div key={octave} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <span style={{ 
-                            width: isMobile ? 24 : 20, 
-                            fontSize: isMobile ? 9 : 7, 
-                            color: '#444',
-                            fontWeight: 600,
-                            textAlign: 'right',
-                          }}>
-                            {octave}
-                          </span>
-                          <div style={{ display: 'flex', gap: 2, flex: 1 }}>
-                            {octaveNotes.map(note => {
-                              const isBlackKey = note.label.includes('#');
-                              const isCurrentNote = selectedStep !== null && sequencer.steps[selectedStep]?.note === note.value;
-                              
-                              return (
-                                <button
-                                  key={note.value}
-                                  onClick={() => {
-                                    if (selectedStep !== null) {
-                                      sequencer.setStep(selectedStep, note.value);
-                                      // Brief delay to show selection, then auto-advance
-                                      const nextStep = selectedStep + 1;
-                                      setTimeout(() => {
-                                        setSelectedStep(nextStep < 16 ? nextStep : null);
-                                      }, 150);
-                                    }
-                                  }}
-                                  style={{
-                                    flex: 1,
-                                    minWidth: isMobile ? 24 : 18,
-                                    height: isMobile ? 28 : 22,
-                                    padding: 0,
-                                    background: isCurrentNote
-                                      ? '#ff3300'
-                                      : isBlackKey 
-                                        ? 'linear-gradient(180deg, #1a1a1a 0%, #0a0a0a 100%)'
-                                        : 'linear-gradient(180deg, #f0f0f0 0%, #d0d0d0 100%)',
-                                    border: isCurrentNote 
-                                      ? '1px solid #ff5500'
-                                      : isBlackKey 
-                                        ? '1px solid #333' 
-                                        : '1px solid #999',
-                                    borderRadius: 2,
-                                    color: isCurrentNote
-                                      ? '#fff'
-                                      : isBlackKey 
-                                        ? '#666' 
-                                        : '#333',
-                                    fontSize: isMobile ? 8 : 6,
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                    boxShadow: isCurrentNote
-                                      ? '0 0 8px #ff330080'
-                                      : isBlackKey
-                                        ? 'inset 0 -2px 4px rgba(0,0,0,0.5)'
-                                        : 'inset 0 -2px 4px rgba(0,0,0,0.1)',
-                                  }}
-                                >
-                                  {note.label.replace(/\d/, '')}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
                   </div>
                 </div>
               </Collapse>
